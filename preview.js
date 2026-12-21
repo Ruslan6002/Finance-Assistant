@@ -1,5 +1,5 @@
 import { parse, suggest, merge } from "./import.js";
-import { money, types, check } from "./core.js";
+import { money, types, check, fmt } from "./core.js";
 export function importer({
   form,
   field,
@@ -24,6 +24,9 @@ export function importer({
         result.rows.length,
         result.errors.slice(0, 4).join("\n") || "Нет читаемых операций",
       );
+      const detected = d.accounts.filter(a=>!a.archive && a.name.toLowerCase()===result.meta.bank?.toLowerCase());
+      if(detected.length===1 && detected[0].id!==x.account && confirm("Выписка определена как "+detected[0].name+". Использовать этот счёт?")) x.account=detected[0].id;
+      if(result.errors.length && !confirm("Не распознано строк: "+result.errors.length+". Продолжить с частичной выпиской?")) throw Error("Импорт отменён");
       for (let r of result.rows) {
         r.account = x.account;
         r.category =
@@ -48,7 +51,7 @@ export function importer({
         () =>
           form(
             "Проверка · " + pending.length,
-            `<small class=wide>${esc(
+            `<section class=wide><b>Сверка выписки</b><p>Новых: ${pending.filter(v=>!v.b).length} · Совпадений: ${pending.filter(v=>v.b).length}</p><p>Начальный остаток: ${result.meta.openingTiyn==null?"Не определён":fmt(result.meta.openingTiyn)}<br>Конечный остаток: ${result.meta.closingTiyn==null?"Не определён":fmt(result.meta.closingTiyn)}<br>Расхождение: ${result.meta.difference==null?"Не определено":fmt(result.meta.difference)}</p></section>` + `<small class=wide>${esc(
               Object.values(result.meta)
                 .filter((v) => v && typeof v === "string")
                 .join(" · "),
