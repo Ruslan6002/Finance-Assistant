@@ -15,3 +15,6 @@ app.js and finance.js: budget, analytics, vehicle and annual plan. 10 tests incl
 
 ### Validate JSON restore and cache the complete offline build
 Stage 5 app, finance, manifest, icon, service worker, HTML, build and mobile test. Chromium CSV, backup restore, rejected write and offline reload passed. Next try Pages workflow and WebKit. Preview only.
+
+### Deploy tested preview from develop to GitHub Pages
+Pages workflow prepared under .github/workflows. Build and mobile verified locally. Next verify GitHub run and public URL.
