@@ -45,3 +45,19 @@ export function matches(d,r){
 return d.rows.filter(b=>!b.link&&!b.to&&posted(b)&&b.account!==r.account&&r.amount===-b.amount).sort((a,b)=>score(b)-score(a))
 function score(b){return (r.bankId&&r.bankId===b.bankId?100:0)-Math.abs(Date.parse(b.date)-Date.parse(r.date))/86400000}}
 
+export function budget(d,rows,now){
+let z=totals(d),s=d.settings
+let days=Math.max(0,(Date.parse(s.payday)-Date.parse(now))/86400000||0)
+let spent=report(d.rows.filter(r=>r.date===now&&r.type!==types[15])).expense
+let pot=safe(z.free-(s.obligations||0)-(s.emergency||0))
+let day=days?Math.floor(safe(pot+spent)/days):0
+let target=safe(Number((BigInt(Math.max(0,report(rows).income))*BigInt(s.rate??1000)+5000n)/10000n))
+return {days,day,left:days?day-spent:0,week:days?safe(day*Math.min(days,7)-spent):0,pot,target,gap:Math.max(0,target-z.savings)}}
+export function vehicle(rows){
+let fuel=rows.filter(r=>posted(r)&&r.category==='Топливо'&&r.km&&r.liters).sort((a,b)=>a.km-b.km)
+let first=fuel.findIndex(r=>r.full),last=fuel.findLastIndex(r=>r.full)
+if(first<0||last<=first)return null
+let distance=fuel[last].km-fuel[first].km,days=(Date.parse(fuel[last].date)-Date.parse(fuel[first].date))/86400000
+if(distance<=0||days<0)return null
+let fills=fuel.slice(first+1,last+1)
+return {rate:fills.reduce((s,r)=>s+Number(r.liters),0)*100/distance,price:fills.reduce((s,r)=>s-r.amount,0)/100/distance,daily:days?distance/days:null}}

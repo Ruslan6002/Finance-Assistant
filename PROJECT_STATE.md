@@ -9,3 +9,6 @@ Stage 2 core in finance.js, app.js and finance.test.js. Two unit scenarios and m
 
 ### Bundle local PDF and spreadsheet readers with transactional preview
 Stage 3 import.js, preview.js, build.sh, lockfile, app and index. Six synthetic signed PDF text profiles and CSV overlap tests passed. Actual bank layouts and multiline records unverified. Next budget and analytics.
+
+### Add budget, vehicle history and financial reports
+app.js and finance.js: budget, analytics, vehicle and annual plan. 10 tests including full tanks and savings plus mobile passed. Unfunded commitments manual. Next validate backups and test offline deployment.

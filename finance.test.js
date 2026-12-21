@@ -15,3 +15,12 @@ test('pending, edit, reconcile and link',()=>{
 d=initial();[a,b]=d.accounts;let r=add(1,-90,{status:'Ожидает'});assert.equal(balance(d,a),0);r.status='Проведено';r.amount=-8000;assert.equal(balance(d,a)-1000,-9000)
 let t=add(0,80,{account:b.id});assert.equal(matches(d,r)[0],t);r.link=t.id;t.link=r.id;audit(d);assert.equal(report(d.rows).income,0);r.amount++;assert.throws(()=>audit(d))
 })
+import {budget,vehicle} from './finance.js'
+test('daily, savings, mileage',()=>{
+d=initial();[a,b]=d.accounts;add(0,536123);d.settings.payday='2026-01-11'
+let calc=()=>budget(d,d.rows,'2026-01-01')
+assert.equal(calc().target,5361230);assert.equal(calc().day,5361230)
+for(let km of [100,200,300])add(1,-1000,{km,liters:10,full:km!==200,category:'Топливо'})
+assert.equal(calc().left,5061230);assert.equal(vehicle(d.rows).rate,10)
+d.settings.payday='2025-12-31';assert.equal(calc().day,0)
+})

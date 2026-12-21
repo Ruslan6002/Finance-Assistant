@@ -2,9 +2,10 @@
 - [x] 1. Architecture, IndexedDB, account CRUD, manual journal, responsive UI.
 - [ ] 2. Domain calculations, ownership splits, debt, transfer matching, reconciliation and unit tests.
 - [ ] 3. PDF adapters for six statement types, CSV/XLSX, preview, deduplication and fixtures.
-- [ ] 4. Budget, savings, taxes, vehicle, analytics and tests.
+- [x] 4. Budget, savings, taxes, vehicle, analytics and tests.
 - [ ] 5. Backup/restore, offline PWA, mobile and acceptance tests, GitHub Pages publication.
 Check off only verified tasks; add granular subtasks as needed. See SPEC.md.
 - app.js, core.js, db.js, HTML/CSS, mobile.cjs, package.json. Chromium 375px restart and tabs passed. Next implement ownership, matching and reconciliation. Pages pending.
 - Stage 2 core in finance.js, app.js and finance.test.js. Two unit scenarios and mobile passed. Separate fees only, embedded fee suggestions pending. Next build import adapters.
 - Stage 3 import.js, preview.js, build.sh, lockfile, app and index. Six synthetic signed PDF text profiles and CSV overlap tests passed. Actual bank layouts and multiline records unverified. Next budget and analytics.
+- app.js and finance.js: budget, analytics, vehicle and annual plan. 10 tests including full tanks and savings plus mobile passed. Unfunded commitments manual. Next validate backups and test offline deployment.
