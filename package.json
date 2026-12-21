@@ -1,0 +1,26 @@
+{
+  "name": "finance-assistant",
+  "version": "0.1.0-preview",
+  "description": "Personal finance assistant PWA",
+  "main": "index.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ruslan6002/Finance-Assistant.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/Ruslan6002/Finance-Assistant/issues"
+  },
+  "homepage": "https://github.com/Ruslan6002/Finance-Assistant#readme",
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "pdfjs-dist": "^4.10.38",
+    "prettier": "^3.5.3"
+  }
+}

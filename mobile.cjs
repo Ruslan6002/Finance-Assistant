@@ -1,0 +1,15 @@
+const {chromium}=require('playwright'),assert=require('node:assert')
+;(async()=>{const browser=await chromium.launch({executablePath:process.env.CHROME,args:['--no-sandbox']})
+try{
+const p=await browser.newPage({viewport:{width:375,height:812}})
+p.setDefaultTimeout(3000)
+p.on('pageerror',console.error)
+p.on('dialog',async x=>{console.log(x.message());await x.accept()})
+await p.goto('http://localhost:8080/')
+const click=t=>p.getByRole('button',{name:t}).first().click()
+await click('＋ Доход');await p.fill('[name=amount]','123,45');await click('Сохранить')
+await p.waitForSelector('dialog:not([open])',{state:'attached'});await p.reload()
+await p.getByText(/123,45/).first().waitFor()
+for(let t of ['Операции','Счета','Анализ','Настройки','Главная']){await click(t);assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),t)}
+console.log('mobile OK')
+}finally{await browser.close()}})()
