@@ -1,5 +1,5 @@
 import { parse, suggest, merge } from "./import.js";
-import { money, types, check } from "./core.js";
+import { money, types, check, fmt } from "./core.js";
 export function importer({
   form,
   field,
@@ -24,6 +24,9 @@ export function importer({
         result.rows.length,
         result.errors.slice(0, 4).join("\n") || "Нет читаемых операций",
       );
+      const detected = d.accounts.filter(a=>!a.archive && a.name.toLowerCase()===result.meta.bank?.toLowerCase());
+      if(detected.length===1 && detected[0].id!==x.account && confirm("Выписка определена как "+detected[0].name+". Использовать этот счёт?")) x.account=detected[0].id;
+      if(result.errors.length && !confirm("Не распознано строк: "+result.errors.length+". Продолжить с частичной выпиской?")) throw Error("Импорт отменён");
       for (let r of result.rows) {
         r.account = x.account;
         r.category =
@@ -41,22 +44,22 @@ export function importer({
       }
       pending = suggest(d.rows, result.rows);
       const ambiguous = pending.filter(
-        ({ b, r }) => b && (!r.bankId || !b.bankId || r.amount !== b.amount),
+        ({ ambiguous }) => ambiguous,
       );
 
       setTimeout(
         () =>
           form(
             "Проверка · " + pending.length,
-            `<small class=wide>${esc(
+            `<section class=wide><b>Сверка выписки</b><p>Новых: ${pending.filter(v=>!v.b).length} · Совпадений: ${pending.filter(v=>v.b).length}</p><p>Начальный остаток: ${result.meta.openingTiyn==null?"Не определён":fmt(result.meta.openingTiyn)}<br>Конечный остаток: ${result.meta.closingTiyn==null?"Не определён":fmt(result.meta.closingTiyn)}<br>Расхождение: ${result.meta.difference==null?"Не определено":fmt(result.meta.difference)}</p></section>` + `<small class=wide>${esc(
               Object.values(result.meta)
                 .filter((v) => v && typeof v === "string")
                 .join(" · "),
             )} → ${esc(d.accounts.find((a) => a.id === x.account).name)}<br>Ошибки (${result.errors.length}) · ${esc(result.errors.join(" / "))}</small>` +
               pending
                 .map(
-                  ({ r, b, action }, i) =>
-                    `<section class="wide grid"><b class=wide>${i + 1} · ${esc(r.bankId)} ${b ? "Совпадение · " + esc(b.status) : ""}</b>${field("a" + i, "Действие", action, b ? ["Пропустить", "Заменить", "Добавить"] : ["Добавить", "Пропустить"])}${field("d" + i, "Дата", r.date, "date")}${field("m" + i, "Сумма ±", r.amount / 100, "sum")}${field(
+                  ({ r, b, action, ambiguous }, i) =>
+                    `<section class="wide grid"><b class=wide>${i + 1} · ${esc(r.bankId)} ${b ? (ambiguous ? "Требует проверки · " : "Совпадение · ") + esc(b.status) + " · " + esc(b.party || b.comment || b.purpose || b.category || "") : ""}</b>${field("a" + i, "Действие", ambiguous ? "Проверить" : action, b ? [...(ambiguous?["Проверить"]:[]),"Пропустить", "Заменить", "Добавить"] : ["Добавить", "Пропустить"])}${field("d" + i, "Дата", r.date, "date")}${field("m" + i, "Сумма ±", r.amount / 100, "sum")}${field(
                       "t" + i,
                       "Тип",
                       b?.type || r.type,
@@ -64,8 +67,9 @@ export function importer({
                     )}${field("p" + i, "Назначение", r.purpose)}${field("c" + i, "Контрагент", r.party)}${field("o" + i, "Владелец", b?.owner || r.owner)}${field("s" + i, "Статус", r.status, ["Проведено", "Ожидает"])}</section>`,
                 )
                 .join(""),
-            (y) =>
-              !ambiguous.length ||
+            (y) => {
+              check(!pending.some((_,i)=>y["a"+i]==="Проверить"),"Выберите действие для каждого спорного совпадения");
+              return !ambiguous.length ||
               confirm(
                 "Неоднозначных совпадений: " +
                   ambiguous.length +
@@ -93,7 +97,8 @@ export function importer({
                       })),
                     ),
                   )
-                : Promise.reject(new Error("Проверьте совпадения")),
+                : Promise.reject(new Error("Проверьте совпадения"));
+            },
           ),
         0,
       );

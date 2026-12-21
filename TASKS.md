@@ -24,3 +24,5 @@ Check off only verified tasks; add granular subtasks as needed. See SPEC.md.
 - [ ] Execute [WORK_ORDER_0.2.0.md](WORK_ORDER_0.2.0.md), starting with audit of existing changes. Track each stage separately; retain unresolved 0.1.0 acceptance items.
 
 - [ ] Stage 1 quick entry implemented; verify CI, Pages and physical iPhone before marking accepted. Next: account editor only after user approval.
+
+- 0.2.0 checkpoint: stages 2–6 implementation committed in chat-0.2.0; stage-0.2.test.js added. Tests not executed yet. Real PDFs, browser/iPhone, full reconciliation and migration remain unverified. Next: run CI on development branch before merging/publishing.

@@ -1,5 +1,6 @@
 import { types, uid, money, check } from "./core.js";
 const profiles = [
+  ["Kaspi Депозит", /kaspi|каспи/i, /депозит|вклад|deposit/i],
   ["Kaspi Gold", /kaspi\s*gold/i],
   ["Halyk QORJIN", /halyk|халык|народный банк/i, /qorjin|депозит|вклад/i],
   ["Halyk ИП", /halyk|халык|народный банк/i, /\bIP\b|ИП\s|бизнес|business/i],
@@ -110,6 +111,7 @@ export function table(data, meta = {}) {
 const amountPattern =
   /[+−-]?\s*\d(?:[\d \u00a0]*\d)?[.,]\d{2}(?:\s*(?:₸|KZT|тг))?/gi;
 export function statement(lines, source) {
+  check(lines.some(l=>l.trim()), "PDF без текстового слоя. Загрузите электронную выписку банка.");
   let text = lines.join("\n"),
     profile = profiles.find(([, a, b]) => a.test(text) && (!b || b.test(text)));
   check(profile, "Неизвестный формат PDF");
@@ -126,6 +128,8 @@ export function statement(lines, source) {
     let tokens = meta[key].match(amountPattern);
     if (tokens?.length === 1) meta[key + "Tiyn"] = value(tokens[0]);
   }
+  const dates = meta.period.match(/\d{2}[./]\d{2}[./]\d{2,4}|\d{4}-\d\d-\d\d/g) || [];
+  if(dates.length===2){try{meta.from=date(dates[0]);meta.until=date(dates[1]);}catch{delete meta.from;delete meta.until;}}
   let data = [
       ["Дата", "Сумма", "Описание", "Контрагент", "id", "Статус", "Комиссия"],
     ],
@@ -178,6 +182,9 @@ export function statement(lines, source) {
   }
   let out = table(data, meta);
   out.errors.push(...errors);
+  if(meta.openingTiyn != null && meta.closingTiyn != null){
+    meta.difference = meta.closingTiyn-meta.openingTiyn-out.rows.filter(r=>r.status==="Проведено").reduce((sum,r)=>sum+r.amount,0);
+  }
   return out;
 }
 export async function parse(file) {
@@ -231,28 +238,18 @@ export async function parse(file) {
   return statement(lines, source);
 }
 export function suggest(existing, rows) {
-  let used = new Set();
-  return rows.map((r) => {
-    let b = existing.find(
-      (x) =>
-        !used.has(x.id) &&
-        x.account === r.account &&
-        (r.bankId && x.bankId
-          ? r.bankId === x.bankId
-          : JSON.stringify(
-              x.original || [x.date, x.amount, x.party, x.purpose],
-            ) ===
-            JSON.stringify(
-              r.original || [r.date, r.amount, r.party, r.purpose],
-            )),
-    );
-    if (b) used.add(b.id);
-    let action = !b
-      ? "Добавить"
-      : b.status === "Ожидает" && r.status === "Проведено"
-        ? "Заменить"
-        : "Пропустить";
-    return { r, b, action };
+  const used = new Set();
+  const fingerprint = r => JSON.stringify(r.original || [r.date,r.amount,r.party||"",r.purpose||""]);
+  return rows.map(r => {
+    const available = existing.filter(x=>!used.has(x.id)&&x.account===r.account);
+    const exactId = r.bankId && available.find(x=>x.bankId===r.bankId);
+    const exact = available.filter(x=>!(r.bankId&&x.bankId)&&fingerprint(x)===fingerprint(r));
+    const manual = available.filter(x=>!x.bankId&&!x.original&&!x.link&&!x.to&&x.date===r.date&&x.amount===r.amount);
+    const b = exactId || exact[0] || manual[0];
+    const ambiguous = Boolean(b && (!exactId && (!b.original || exact.length>1 || manual.length>1) || exactId && (b.amount!==r.amount || b.date!==r.date)));
+    if(b) used.add(b.id);
+    const action = !b ? "Добавить" : b.status==="Ожидает"&&r.status==="Проведено" ? "Заменить" : "Пропустить";
+    return {r,b,action,ambiguous};
   });
 }
 export function merge(d, items) {
@@ -262,13 +259,16 @@ export function merge(d, items) {
       check(b);
       let i = d.rows.findIndex((x) => x.id === b.id);
       check(i >= 0);
+      check(!b.link && !b.to, "Сначала отмените связь перевода");
       d.rows[i] = {
         ...b,
         ...r,
         id: b.id,
-        owner: r.owner || b.owner,
-        category: b.category,
-        type: r.type,
+        owner: b.owner || r.owner,
+        category: b.category || r.category,
+        comment: b.comment || r.comment,
+        split: b.split || r.split,
+        type: b.type || r.type,
       };
     } else {
       check(

@@ -114,15 +114,22 @@ export function report(rows) {
 export function totals(d) {
   let z = report(d.rows),
     assets = d.accounts.reduce((s, a) => safe(s + balance(d, a)), 0);
+  const reserved = (kind, legacy, typesForKind) => {
+    const typed = d.accounts.filter(a => a.kind === kind);
+    const covered = typed.reduce((sum,a) => sum + d.rows.filter(r => posted(r) && typesForKind.includes(r.type)).reduce((v,r) => v + (r.to === a.id ? -r.amount : r.account === a.id ? r.amount : 0),0),0);
+    return safe(Math.max(0,legacy-covered) + typed.reduce((sum,a)=>sum+Math.max(0,balance(d,a)),0));
+  };
+  const savings = reserved("savings",z.savings,[types[12],types[13]]);
+  const reserve = reserved("tax",z.reserve,[types[14],types[15]]);
   return {
     ...z,
+    savings, reserve,
     assets,
     free: safe(
       assets -
         [...z.owners.values()].reduce((s, n) => s + Math.max(0, n), 0) -
         z.unassigned -
-        Math.max(0, z.savings) -
-        Math.max(0, z.reserve),
+        savings - reserve,
     ),
     net: safe(assets - z.foreign - z.unknown + z.lent - z.owed),
   };
@@ -150,6 +157,17 @@ export function matches(d, r) {
   }
 }
 
+export function allocations(d, now) {
+  const s=d.settings;
+  const start=s.budgetStart || now.slice(0,7)+"-01";
+  const buckets=[["fuelBudget","Топливо",["Топливо"]],["serviceBudget","Обслуживание авто",["Сервис","Замена масла","Запчасти"]]];
+  return buckets.map(([key,name,categories])=>{
+    const limit=s[key]||0;
+    const spent=report(d.rows.filter(r=>r.date>=start&&r.date<=now&&categories.includes(r.category))).expense;
+    const todaySpent=report(d.rows.filter(r=>r.date===now&&categories.includes(r.category))).expense;
+    return {key,name,limit,spent,left:Math.max(0,limit-spent),coveredToday:Math.max(0,Math.min(todaySpent,limit-Math.max(0,spent-todaySpent)))};
+  });
+}
 export function budget(d, rows, now) {
   let z = totals(d),
     s = d.settings;
@@ -157,10 +175,12 @@ export function budget(d, rows, now) {
     0,
     (Date.parse(s.payday) - Date.parse(now)) / 86400000 || 0,
   );
+  const buckets = allocations(d,now);
   let spent = report(
     d.rows.filter((r) => r.date === now && r.type !== types[15]),
   ).expense;
-  let pot = safe(z.free - (s.obligations || 0) - (s.emergency || 0));
+  spent = Math.max(0,spent-buckets.reduce((sum,b)=>sum+b.coveredToday,0));
+  let pot = safe(z.free - (s.obligations || 0) - (s.emergency || 0) - buckets.reduce((sum,b)=>sum+b.left,0));
   let day = days ? Math.floor(safe(pot + spent) / days) : 0;
   let target = safe(
     Number(
@@ -170,6 +190,7 @@ export function budget(d, rows, now) {
     ),
   );
   return {
+    buckets,
     days,
     day,
     left: days ? day - spent : 0,
@@ -231,9 +252,10 @@ export function verify(d) {
     check(!r.liters || Number.isFinite(+r.liters));
   }
   let s = d.settings;
-  for (let k of ["rate", "annual", "emergency", "obligations"])
+  for (let k of ["rate", "annual", "emergency", "obligations", "fuelBudget", "serviceBudget"])
     if (s[k] != null) check(safe(s[k]) >= 0);
   check(!s.payday || date(s.payday));
+  check(!s.budgetStart || date(s.budgetStart));
   check(!s.rules || typeof s.rules === "string");
   budget(d, d.rows, new Date().toISOString().slice(0, 10));
   return d;
@@ -244,6 +266,7 @@ export function homeAccounts(d) {
   return d.accounts.filter(a => {
     if (a.archive || a.homeVisibility === "hide") return false;
     if (a.homeVisibility === "show") return true;
+    if (a.kind) return ["card","cash"].includes(a.kind) && balance(d,a) !== 0;
     if (/депозит|копилка|qorjin|вклад|накоплен|резерв|deposit|savings|(?:^|[\s—-])ип(?:$|[\s—-])/i.test(a.name)) return false;
     if (d.rows.some(r => posted(r) && r.to === a.id && [types[12], types[14]].includes(r.type))) return false;
     return balance(d, a) !== 0;
