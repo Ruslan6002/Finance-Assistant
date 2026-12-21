@@ -19,3 +19,6 @@ Check off only verified tasks; add granular subtasks as needed. See SPEC.md.
 - [ ] Verify Base64 restore/export and new PWA update notification/manual check on physical iPhone, including deferred activation, offline handling and retained data.
 
 - [ ] Verify simplified home on iPhone: account visibility, daily remaining limit, quick actions, and access to all accounts and detailed analysis. Regression tests added; CI pending.
+
+## Active work order: 0.2.0-preview
+- [ ] Execute [WORK_ORDER_0.2.0.md](WORK_ORDER_0.2.0.md), starting with audit of existing changes. Track each stage separately; retain unresolved 0.1.0 acceptance items.
