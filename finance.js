@@ -61,3 +61,19 @@ let distance=fuel[last].km-fuel[first].km,days=(Date.parse(fuel[last].date)-Date
 if(distance<=0||days<0)return null
 let fills=fuel.slice(first+1,last+1)
 return {rate:fills.reduce((s,r)=>s+Number(r.liters),0)*100/distance,price:fills.reduce((s,r)=>s-r.amount,0)/100/distance,daily:days?distance/days:null}}
+export function verify(d){
+audit(d)
+let date=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\d$/.test(v)&&new Date(v).toISOString().startsWith(v)
+check(d.categories.every(v=>typeof v==='string')&&typeof d.settings==='object'&&!Array.isArray(d.settings))
+for(let a of d.accounts){check(date(a.start)&&(!a.end||date(a.end)));if(a.actual!=null)safe(a.actual)}
+for(let r of d.rows){
+check(date(r.date)&&typeof r.id==='string')
+for(let key of ['party','purpose','comment','owner','category','bankId','split'])check(r[key]==null||typeof r[key]==='string')
+check(Boolean(r.to)===[2,12,13,14].includes(types.indexOf(r.type)))
+check(!r.km||Number.isFinite(+r.km));check(!r.liters||Number.isFinite(+r.liters))
+}
+let s=d.settings
+for(let k of ['rate','annual','emergency','obligations'])if(s[k]!=null)check(safe(s[k])>=0)
+check(!s.payday||date(s.payday));check(!s.rules||typeof s.rules==='string')
+budget(d,d.rows,new Date().toISOString().slice(0,10))
+return d}

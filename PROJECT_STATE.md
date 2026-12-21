@@ -12,3 +12,6 @@ Stage 3 import.js, preview.js, build.sh, lockfile, app and index. Six synthetic 
 
 ### Add budget, vehicle history and financial reports
 app.js and finance.js: budget, analytics, vehicle and annual plan. 10 tests including full tanks and savings plus mobile passed. Unfunded commitments manual. Next validate backups and test offline deployment.
+
+### Validate JSON restore and cache the complete offline build
+Stage 5 app, finance, manifest, icon, service worker, HTML, build and mobile test. Chromium CSV, backup restore, rejected write and offline reload passed. Next try Pages workflow and WebKit. Preview only.

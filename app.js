@@ -1,3 +1,4 @@
+import {verify} from './finance.js'
 import {budget,vehicle} from './finance.js'
 import {importer,excel,download} from "./preview.js"
 import {audit,totals,report,matches} from './finance.js'
@@ -20,7 +21,7 @@ modal.querySelector('form').onsubmit=async e=>{e.preventDefault();let f=e.target
 try{let x=Object.fromEntries(new FormData(f));for(let i of f.querySelectorAll('[type=checkbox]'))x[i.name]=i.checked
 await save(x);modal.close();render()}catch(e){alert(e.message)}finally{b.disabled=false}}
 }
-async function change(fn){let next=structuredClone(d);fn(next);d=await write(audit(next));selected.clear()}
+async function change(fn){let next=structuredClone(d);fn(next);d=await write(verify(validate(next)));selected.clear()}
 function editor(group,obj,title,fields,parse,allow=true){
 form(title,fields,x=>change(n=>{let item={...obj,...parse(x),id:obj.id||uid()};if(obj.id)n[group][n[group].findIndex(a=>a.id===item.id)]=item;else n[group].push(item)}),obj.id&&allow?btn('Удалить',async()=>{if(confirm('Удалить запись?')){await change(n=>n[group]=n[group].filter(a=>a.id!==obj.id));modal.close();render()}}):'')}
 function account(a={start:today(),opening:0}){
@@ -64,7 +65,18 @@ for(let k of ['rate','obligations','emergency','annual']){x[k]=money(x[k]);check
 check(x.rate<=10000)
 if(x.custom&&!n.categories.includes(x.custom))n.categories.push(x.custom)
 n.settings=x}))}
-function settings(){return block('Планирование',btn('Бюджет, авто и категории',preferences))+block('Данные',btn('Импорт',loadFile)+btn('Экспорт XLSX',()=>excel(d)))}
+function restore(){
+form('Восстановить копию',field('backup','JSON','','file'),async x=>{
+let data=JSON.parse(await x.backup.text())
+check(Array.isArray(data.rows))
+let byId=new Map()
+for(let row of data.rows){check(!byId.has(row.id)||JSON.stringify(row)===JSON.stringify(byId.get(row.id)),'Конфликт ID');byId.set(row.id,row)}
+data.rows=[...byId.values()]
+verify(validate(data))
+if(!confirm(`Счетов: ${data.accounts.length}, операций: ${data.rows.length}, остаток: ${fmt(totals(data).assets)}. Заменить текущие данные?`))return
+d=await write({...data,rev:d.rev})
+})}
+function settings(){return block('Планирование',btn('Бюджет, авто и категории',preferences))+block('Данные',btn('Импорт',loadFile)+btn('Экспорт XLSX',()=>excel(d))+btn('Скачать JSON',()=>download(JSON.stringify(d),'finance.backup.json'))+btn('Восстановить JSON',restore))+'<small>0.1.0-preview · Только на устройстве</small>'}
 function analysis(){
 let rows=period(),z=totals(d),p=report(rows),s=d.settings,v=vehicle(d.rows)
 let km=Math.max(0,...d.rows.filter(posted).map(r=>+r.km||0))
@@ -85,5 +97,7 @@ $('main').innerHTML=`<small>FINANCE ASSISTANT</small><h1>${tabs[page]}</h1>`+[ho
 if($('#filters'))$('#filters').onsubmit=e=>{e.preventDefault();filters=Object.fromEntries(new FormData(e.target));render()}
 }
 document.onchange=e=>{let id=e.target.dataset.id;if(id)e.target.checked?selected.add(id):selected.delete(id)}
-try{d=audit(await open());render()}catch(e){$('main').textContent=e.message}
+try{d=verify(await open());render()}catch(e){$('main').textContent=e.message}
 
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>alert('Офлайн недоступен'))
