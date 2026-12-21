@@ -238,28 +238,18 @@ export async function parse(file) {
   return statement(lines, source);
 }
 export function suggest(existing, rows) {
-  let used = new Set();
-  return rows.map((r) => {
-    let b = existing.find(
-      (x) =>
-        !used.has(x.id) &&
-        x.account === r.account &&
-        (r.bankId && x.bankId
-          ? r.bankId === x.bankId
-          : JSON.stringify(
-              x.original || [x.date, x.amount, x.party, x.purpose],
-            ) ===
-            JSON.stringify(
-              r.original || [r.date, r.amount, r.party, r.purpose],
-            )),
-    );
-    if (b) used.add(b.id);
-    let action = !b
-      ? "Добавить"
-      : b.status === "Ожидает" && r.status === "Проведено"
-        ? "Заменить"
-        : "Пропустить";
-    return { r, b, action };
+  const used = new Set();
+  const fingerprint = r => JSON.stringify(r.original || [r.date,r.amount,r.party||"",r.purpose||""]);
+  return rows.map(r => {
+    const available = existing.filter(x=>!used.has(x.id)&&x.account===r.account);
+    const exactId = r.bankId && available.find(x=>x.bankId===r.bankId);
+    const exact = available.filter(x=>!(r.bankId&&x.bankId)&&fingerprint(x)===fingerprint(r));
+    const manual = available.filter(x=>!x.bankId&&!x.original&&!x.link&&!x.to&&x.date===r.date&&x.amount===r.amount);
+    const b = exactId || exact[0] || manual[0];
+    const ambiguous = Boolean(b && (!exactId && (!b.original || exact.length>1 || manual.length>1) || exactId && (b.amount!==r.amount || b.date!==r.date)));
+    if(b) used.add(b.id);
+    const action = !b ? "Добавить" : b.status==="Ожидает"&&r.status==="Проведено" ? "Заменить" : "Пропустить";
+    return {r,b,action,ambiguous};
   });
 }
 export function merge(d, items) {
@@ -269,13 +259,16 @@ export function merge(d, items) {
       check(b);
       let i = d.rows.findIndex((x) => x.id === b.id);
       check(i >= 0);
+      check(!b.link && !b.to, "Сначала отмените связь перевода");
       d.rows[i] = {
         ...b,
         ...r,
         id: b.id,
-        owner: r.owner || b.owner,
-        category: b.category,
-        type: r.type,
+        owner: b.owner || r.owner,
+        category: b.category || r.category,
+        comment: b.comment || r.comment,
+        split: b.split || r.split,
+        type: b.type || r.type,
       };
     } else {
       check(
