@@ -426,9 +426,9 @@ function preferences() {
       }),
   );
 }
-function restore() {
-  form("Восстановить копию", field("backup", "JSON", "", "file"), async (x) => {
-    let data = JSON.parse(await x.backup.text());
+async function restoreData(text) {
+    let data;
+    try { data = JSON.parse(text.replace(/^\uFEFF/, "")); } catch { throw Error("Не удалось прочитать JSON резервной копии"); }
     check(Array.isArray(data.rows));
     let byId = new Map();
     for (let row of data.rows) {
@@ -448,7 +448,33 @@ function restore() {
     )
       return;
     d = await write({ ...data, rev: d.rev });
+}
+function restore() {
+  form("Восстановить копию", field("backup", "JSON", "", "file"), async (x) => {
+    check(x.backup?.size, "Выберите JSON-файл");
+    await restoreData(await x.backup.text());
   });
+}
+function restoreBase64() {
+  form("Восстановить Base64", '<label class=wide>Вставьте код резервной копии<textarea name="encoded" rows="7" placeholder="Base64"></textarea></label><small class=wide>Данные обрабатываются только на устройстве. Восстановление заменяет текущую базу после подтверждения.</small>', async (x) => {
+    let text = x.encoded.trim().replace(/^data:[^,]*;base64,/i, "").replace(/\s/g, "").replace(/-/g, "+").replace(/_/g, "/");
+    check(text && /^[A-Za-z0-9+/]+={0,2}$/.test(text) && text.length % 4 !== 1, "Некорректный Base64");
+    let decoded;
+    try { decoded = new TextDecoder("utf-8", {fatal:true}).decode(Uint8Array.from(atob(text), c => c.charCodeAt(0))); }
+    catch { throw Error("Не удалось декодировать Base64"); }
+    await restoreData(decoded);
+  });
+}
+async function exportBase64() {
+  let bytes = new TextEncoder().encode(JSON.stringify(d)), binary = "";
+  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i,i+8192));
+  let encoded = btoa(binary);
+  form("Резервная копия Base64", '<label class=wide>Код резервной копии<textarea name="encoded" rows="7" readonly>'+encoded+'</textarea></label>', async () => {
+    await navigator.clipboard.writeText(encoded);
+    alert("Код скопирован");
+  });
+  modal.querySelector(".primary").textContent = "Копировать";
+  modal.querySelector("textarea").onclick = e => e.target.select();
 }
 function settings() {
   return (
@@ -460,7 +486,9 @@ function settings() {
         btn("Скачать JSON", () =>
           download(JSON.stringify(d), "finance.backup.json"),
         ) +
-        btn("Восстановить JSON", restore),
+        btn("Восстановить JSON", restore) +
+        btn("Восстановить Base64", restoreBase64) +
+        btn("Скопировать Base64", exportBase64),
     ) +
     "<small>0.1.0-preview · Только на устройстве</small>"
   );
