@@ -108,29 +108,34 @@ function editor(group, obj, title, fields, parse, allow = true) {
   );
 }
 function account(a = { start: today(), opening: 0 }) {
-  editor(
-    "accounts",
-    a,
-    "Счёт",
-    field("name", "Название", a.name) +
-      field("start", "Открыт", a.start, "date") +
-      field("opening", "Начало, ₸", a.opening / 100, "sum") +
-      field("end", "Дата сверки", a.end, "date") +
-      field(
-        "actual",
-        "Факт, ₸",
-        a.actual == null ? "" : a.actual / 100,
-        "sum",
-      ) +
-      field("homeVisibility", "На главной", a.homeVisibility || "auto", [["auto", "Автоматически"], ["show", "Показывать"], ["hide", "Скрыть"]]) +
-      field("archive", "В архиве", a.archive, "checkbox"),
-    (x) => ({
-      ...x,
-      opening: money(x.opening),
-      actual: x.actual ? money(x.actual) : null,
-    }),
-    !d.rows.some((r) => [r.account, r.to].includes(a.id)),
-  );
+  const date = today();
+  const inferred = /qorjin|налоговый резерв/i.test(a.name || "") ? "tax" :
+    /депозит|копилка|вклад|накоплен/i.test(a.name || "") ? "savings" :
+    /(?:^|\\s)ип(?:$|\\s)/i.test(a.name || "") ? "business" :
+    /наличные/i.test(a.name || "") ? "cash" : "card";
+  form("Счёт", field("name", "Название", a.name) +
+    field("current", "Текущий остаток, ₸", a.id ? balance(d,a,date)/100 : 0, "sum") +
+    field("kind", "Тип счёта", a.kind || inferred, [["card","Карта"],["cash","Наличные"],["savings","Накопления"],["tax","Налоговый резерв"],["business","ИП"]]) +
+    field("homeVisibility", "На главной", a.homeVisibility || "auto", [["auto","Автоматически"],["show","Показывать"],["hide","Скрыть"]]) +
+    '<details class=wide><summary>Дополнительно</summary><div class=grid>' +
+    field("archive", "В архиве", a.archive, "checkbox") +
+    field("reason", "Причина изменения остатка", "Сверка остатка") +
+    '</div></details>',
+    x => change(n => {
+      check(x.name.trim(), "Введите название");
+      const current = money(x.current);
+      const fields = {name:x.name.trim(), kind:x.kind, homeVisibility:x.homeVisibility, archive:x.archive};
+      if (!a.id) { n.accounts.push({...fields,id:uid(),start:date,opening:current}); return; }
+      const target = n.accounts.find(v=>v.id===a.id);
+      const difference = current - balance(n,target,date);
+      Object.assign(target,fields);
+      if (difference) {
+        check(date >= target.start, "Проверьте дату открытия счёта");
+        check(x.reason.trim(), "Укажите причину");
+        n.rows.push({id:uid(),account:a.id,date,type:types[19],amount:difference,status:"Проведено",owner:"Я",purpose:x.reason.trim(),source:"Вручную"});
+      }
+    }), a.id && !d.rows.some(r=>[r.account,r.to].includes(a.id)) ?
+    btn("Удалить",async()=>{if(confirm("Удалить счёт?")){await change(n=>{n.accounts=n.accounts.filter(v=>v.id!==a.id)});modal.close();render();}}) : "");
 }
 const cat = () => ["", ...d.categories];
 function quickEntry(type, preferred) {
