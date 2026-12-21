@@ -22,3 +22,5 @@ Check off only verified tasks; add granular subtasks as needed. See SPEC.md.
 
 ## Active work order: 0.2.0-preview
 - [ ] Execute [WORK_ORDER_0.2.0.md](WORK_ORDER_0.2.0.md), starting with audit of existing changes. Track each stage separately; retain unresolved 0.1.0 acceptance items.
+
+- [ ] Stage 1 quick entry implemented; verify CI, Pages and physical iPhone before marking accepted. Next: account editor only after user approval.

@@ -133,6 +133,29 @@ function account(a = { start: today(), opening: 0 }) {
   );
 }
 const cat = () => ["", ...d.categories];
+function quickEntry(type, preferred) {
+  const date = today();
+  const available = d.accounts.filter(a => !a.archive && a.start <= date);
+  if (!available.length) { alert("Сначала добавьте активный счёт"); return; }
+  const accountId = available.some(a => a.id === preferred) ? preferred : available[0].id;
+  form(type, field("amount", "Сумма, ₸", "", "sum") +
+    field("account", "Счёт", accountId, available.map(a => [a.id, a.name])) +
+    field("category", "Категория", "", cat()) +
+    '<details class=wide><summary>Дополнительно</summary><div class=grid>' +
+    field("date", "Дата", date, "date") +
+    field("owner", "Владелец", "Я") +
+    field("comment", "Комментарий") +
+    '</div></details>',
+    x => change(n => {
+      const amount = money(x.amount);
+      check(amount > 0, "Введите сумму больше нуля");
+      check(x.owner.trim(), "Укажите владельца");
+      n.rows.push({id: uid(), type, amount: type === types[0] ? amount : -amount,
+        account: x.account, date: x.date, owner: x.owner.trim(), category: x.category,
+        comment: x.comment, status: "Проведено", source: "Вручную"});
+    }));
+  modal.querySelector('[name="amount"]').focus();
+}
 function entry(r = { date: today(), type: types[1], owner: "Я" }) {
   editor(
     "rows",
@@ -334,7 +357,7 @@ const loadFile = () =>
 function home() {
   const z = totals(d), b = budget(d, period(), today()), visible = homeAccounts(d);
   const preferred = [...visible].sort((a, b) => balance(d, b) - balance(d, a))[0];
-  const openEntry = type => entry({ type, date: today(), owner: "Я", account: preferred?.id });
+  const openEntry = type => quickEntry(type, preferred?.id);
   const cardRows = visible.map(a => line(btn(esc(a.name), () => account(a)), fmt(balance(d, a)))).join("");
   const uncertain = z.unassigned > 0 || d.accounts.some(a => a.actual != null && a.end === today() && a.actual !== balance(d,a,today()));
   return (
@@ -494,7 +517,7 @@ function settings() {
         btn("Восстановить Base64", restoreBase64) +
         btn("Скопировать Base64", exportBase64),
     ) +
-    block("Обновления", btn("Проверить доступные обновления", () => checkUpdates(true)) + "<small>Новые версии устанавливаются после подтверждения. Данные сохраняются.</small>") + "<small>0.1.0-preview · Только на устройстве</small>"
+    block("Обновления", btn("Проверить доступные обновления", () => checkUpdates(true)) + "<small>Новые версии устанавливаются после подтверждения. Данные сохраняются.</small>") + "<small>0.2.0-preview.1 · Только на устройстве</small>"
   );
 }
 function analysis() {
