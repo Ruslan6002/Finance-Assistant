@@ -1,0 +1,47 @@
+import {types,check,safe,money,balance,posted} from './core.js'
+export function parts(r){
+if(!r.split)return [[r.owner?.trim()||'',r.amount]]
+let rows=r.split.split(';').map(s=>{let [owner,a]=s.split('=');check(owner.trim()&&money(a)>0,'Доли: Я=100;Анна=50');return [owner.trim(),Math.sign(r.amount)*money(a)]})
+check(rows.reduce((s,[,a])=>safe(s+a),0)===r.amount,'Сумма долей не совпадает')
+return rows}
+export function audit(d){
+for(let r of d.rows){
+let i=types.indexOf(r.type)
+if([5,6].includes(i))check(parts(r).every(([o])=>o&&o!=='Я'),'Укажите чужого владельца')
+else parts(r)
+if(r.link){let b=d.rows.find(x=>x.id===r.link);check(b?.link===r.id&&b.account!==r.account&&b.amount===-r.amount&&posted(b)&&posted(r)&&!b.to&&!r.to,'Сначала отмените связь')}
+}
+return d}
+export function report(rows){
+let z={income:0,expense:0,business:0,cost:0,tax:0,fees:0,owed:0,lent:0,savings:0,reserve:0,interest:0,cashback:0,foreign:0,unknown:0,pending:0,flow:0,owners:new Map(),cats:new Map()}
+for(let r of rows){
+if(!posted(r)){z.pending+=r.amount;continue}
+if(r.link||r.type===types[2])continue
+let i=types.indexOf(r.type)
+for(let [o,a] of parts(r)){
+if(!r.to)z.flow+=a
+if(!o){z.unknown+=a;continue}
+if(o!=='Я'){z.foreign+=a;z.owners.set(o,safe((z.owners.get(o)||0)+a));continue}
+if([0,17,18].includes(i))z.income+=a
+if(i===17)z.interest+=a
+if(i===18)z.cashback+=a
+if(i===3)z.business+=a
+if(i===4)z.cost-=a
+if([7,9,11].includes(i))z.owed+=a
+if([8,10].includes(i))z.lent-=a
+if([12,13].includes(i))z.savings-=a
+if(i===14)z.reserve-=a
+if(i===15)z.reserve+=a
+if([15,20].includes(i))z.tax-=a
+if(i===16)z.fees-=a
+if([1,4,15,16,20].includes(i)){if(i!==4)z.expense-=a;let k=r.category||r.type;z.cats.set(k,safe((z.cats.get(k)||0)-a))}
+}}
+Object.values(z).filter(x=>typeof x==='number').forEach(safe)
+return z}
+export function totals(d){
+let z=report(d.rows),assets=d.accounts.reduce((s,a)=>safe(s+balance(d,a)),0)
+return {...z,assets,free:safe(assets-z.foreign-Math.max(0,z.unknown)-Math.max(0,z.savings)-Math.max(0,z.reserve)),net:safe(assets-z.foreign-z.unknown+z.lent-z.owed)}}
+export function matches(d,r){
+return d.rows.filter(b=>!b.link&&!b.to&&posted(b)&&b.account!==r.account&&r.amount===-b.amount).sort((a,b)=>score(b)-score(a))
+function score(b){return (r.bankId&&r.bankId===b.bankId?100:0)-Math.abs(Date.parse(b.date)-Date.parse(r.date))/86400000}}
+

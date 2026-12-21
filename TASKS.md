@@ -6,3 +6,4 @@
 - [ ] 5. Backup/restore, offline PWA, mobile and acceptance tests, GitHub Pages publication.
 Check off only verified tasks; add granular subtasks as needed. See SPEC.md.
 - app.js, core.js, db.js, HTML/CSS, mobile.cjs, package.json. Chromium 375px restart and tabs passed. Next implement ownership, matching and reconciliation. Pages pending.
+- Stage 2 core in finance.js, app.js and finance.test.js. Two unit scenarios and mobile passed. Separate fees only, embedded fee suggestions pending. Next build import adapters.
