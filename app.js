@@ -397,6 +397,7 @@ function home() {
     `<section class="hero home-balance"><small>Свободные личные деньги</small><h1>${fmt(z.free)}</h1><small>Без накоплений и налогового резерва</small>${uncertain ? "<small>Есть суммы, требующие сверки. Подробности в анализе.</small>" : ""}</section>` +
     `<div class="grid home-actions">${btn("＋ Доход", () => openEntry(types[0]), "primary")}${btn("− Расход", () => openEntry(types[1]), "expense-action")}</div>` +
     `<section class="home-limit"><small>Можно потратить сегодня</small>${b.days ? `<h1>${fmt(Math.max(0,b.left))}</h1><small>${b.left < 0 ? "Лимит превышен на " + fmt(-b.left) + " · " : ""}До зарплаты: ${b.days} дн.</small>` : "<p>Укажи дату следующей зарплаты</p>"}${btn(b.days ? "Настроить бюджет" : "Задать дату", preferences, "subtle")}</section>` +
+    (b.buckets.some(v=>v.limit) ? block("Отдельные бюджеты",b.buckets.filter(v=>v.limit).map(v=>line(esc(v.name),fmt(v.left)+" / "+fmt(v.limit))).join("")) : "") +
     block("Мои карты и деньги", cardRows || "<small>Нет видимых счетов с остатком</small>") +
     btn("Все счета", () => { page = 2; render(); scrollTo(0, 0); }, "all-accounts")
   );
@@ -460,6 +461,9 @@ function preferences() {
   form(
     "План и категории",
     field("payday", "Следующая зарплата", s.payday, "date") +
+      field("budgetStart", "Начало периода бюджета", s.budgetStart || today().slice(0,7)+"-01", "date") +
+      field("fuelBudget", "Бюджет топлива, ₸", (s.fuelBudget||0)/100, "sum") +
+      field("serviceBudget", "Бюджет обслуживания авто, ₸", (s.serviceBudget||0)/100, "sum") +
       field("rate", "В накопления, %", (s.rate ?? 1000) / 100, "sum") +
       field("emergency", "Непокрытый резерв", (s.emergency || 0) / 100, "sum") +
       field(
@@ -475,7 +479,7 @@ function preferences() {
       `<label class=wide>Правила импорта · текст=категория, по одному на строку<textarea name=rules>${esc(s.rules)}</textarea></label><small class=wide>Обновляйте непокрытые суммы после оплаты. Для своих денег укажите «Я». Для перевода в резерв выберите отдельный счёт.</small>`,
     (x) =>
       change((n) => {
-        for (let k of ["rate", "obligations", "emergency", "annual"]) {
+        for (let k of ["rate", "obligations", "emergency", "annual", "fuelBudget", "serviceBudget"]) {
           x[k] = money(x[k]);
           check(x[k] >= 0);
         }
