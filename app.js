@@ -490,7 +490,7 @@ function settings() {
         btn("Восстановить Base64", restoreBase64) +
         btn("Скопировать Base64", exportBase64),
     ) +
-    "<small>0.1.0-preview · Только на устройстве</small>"
+    block("Обновления", btn("Проверить доступные обновления", () => checkUpdates(true)) + "<small>Новые версии устанавливаются после подтверждения. Данные сохраняются.</small>") + "<small>0.1.0-preview · Только на устройстве</small>"
   );
 }
 function analysis() {
@@ -679,7 +679,76 @@ try {
   $("main").textContent = e.message;
 }
 
-if ("serviceWorker" in navigator)
-  navigator.serviceWorker
-    .register("./sw.js")
-    .catch(() => alert("Офлайн недоступен"));
+// Service-worker updates are opt-in. Do not interrupt an open editor.
+let updateRegistration, checkingUpdate, offeredWorker, updateAccepted = false;
+function offerUpdate(manual = false) {
+  const worker = updateRegistration?.waiting;
+  if (!worker || !navigator.serviceWorker.controller) return false;
+  if (modal.open) return false;
+  if (!manual && offeredWorker === worker) return true;
+  offeredWorker = worker;
+  if (confirm("Доступно обновление Finance Assistant. Установить сейчас? Сохранённые данные останутся на устройстве.")) {
+    updateAccepted = true;
+    worker.postMessage({ type: "SKIP_WAITING" });
+  }
+  return true;
+}
+function watchWorker(worker) {
+  if (!worker) return;
+  const inspect = () => {
+    if (worker.state === "installed") offerUpdate();
+  };
+  worker.addEventListener("statechange", inspect);
+  inspect();
+}
+async function checkUpdates(manual = false) {
+  if (!("serviceWorker" in navigator)) {
+    if (manual) alert("Обновления недоступны в этом браузере");
+    return;
+  }
+  if (checkingUpdate) {
+    if (manual) alert("Проверка обновлений уже выполняется");
+    return;
+  }
+  checkingUpdate = true;
+  try {
+    const reg = updateRegistration || await workerReady;
+    if (!reg) throw Error("Не удалось подключить обновления");
+    if (offerUpdate(manual)) return;
+    await reg.update();
+    const worker = reg.installing;
+    if (worker) {
+      if (manual) alert("Новая версия загружается. После загрузки появится предложение обновиться.");
+      return;
+    }
+    if (!offerUpdate(manual) && manual) alert("Установлена актуальная версия");
+  } catch (e) {
+    if (manual) alert("Не удалось проверить обновления. Проверьте интернет и повторите попытку.");
+  } finally {
+    checkingUpdate = false;
+  }
+}
+const workerReady = "serviceWorker" in navigator
+  ? navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(reg => {
+      updateRegistration = reg;
+      reg.addEventListener("updatefound", () => watchWorker(reg.installing));
+      watchWorker(reg.installing);
+      offerUpdate();
+      return reg;
+    }).catch(() => null)
+  : Promise.resolve(null);
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (updateAccepted) {
+      updateAccepted = false;
+      location.reload();
+    }
+  });
+  modal.addEventListener("close", () => offerUpdate());
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") checkUpdates();
+  });
+  window.addEventListener("online", () => checkUpdates());
+  workerReady.then(reg => { if (reg) checkUpdates(); });
+  setInterval(() => { if (document.visibilityState === "visible") checkUpdates(); }, 15 * 60 * 1000);
+}
