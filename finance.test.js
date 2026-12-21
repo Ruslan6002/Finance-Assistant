@@ -105,3 +105,34 @@ test("loans, distinct tax periods and damaged backup", () => {
   d.rows[0].date = "2026-02-30";
   assert.throws(() => verify(d));
 });
+
+import { homeAccounts } from "./finance.js";
+test("home shows everyday balances; hiding accounts does not alter totals", () => {
+  let ledger = initial();
+  const [card, business, reserve, kaspi, deposit, freedom, savings, cash] = ledger.accounts;
+  card.opening = 100000;
+  business.opening = 50000;
+  reserve.opening = 900000;
+  kaspi.opening = 200000;
+  freedom.opening = 500000;
+  savings.opening = 50000;
+  const before = totals(ledger).assets;
+  assert.deepEqual(homeAccounts(ledger).map(a => a.name), [card.name, kaspi.name, freedom.name]);
+  deposit.homeVisibility = "show";
+  card.homeVisibility = "hide";
+  freedom.archive = true;
+  assert.deepEqual(homeAccounts(ledger).map(a => a.name), [kaspi.name, deposit.name]);
+  assert.equal(totals(ledger).assets, before);
+  assert.equal(ledger.accounts.length, 8);
+});
+test("custom reserve account hidden automatically, but can be shown explicitly", () => {
+  const ledger = initial();
+  const [card, destination] = ledger.accounts;
+  card.opening = 200000;
+  destination.name = "Другой счёт";
+  ledger.rows.push({id:crypto.randomUUID(),account:card.id,to:destination.id,type:types[14],amount:-50000,date:"2026-01-01",status:"Проведено",owner:"Я"});
+  assert.deepEqual(homeAccounts(ledger).map(a=>a.id),[card.id]);
+  destination.homeVisibility="show";
+  assert.equal(homeAccounts(ledger).length,2);
+  assert.equal(totals(ledger).free,150000);
+});
