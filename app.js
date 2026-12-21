@@ -1,4 +1,4 @@
-import { verify } from "./finance.js";
+import { verify, homeAccounts } from "./finance.js";
 import { budget, vehicle } from "./finance.js";
 import { importer, excel, download } from "./preview.js";
 import { audit, totals, report, matches } from "./finance.js";
@@ -122,6 +122,7 @@ function account(a = { start: today(), opening: 0 }) {
         a.actual == null ? "" : a.actual / 100,
         "sum",
       ) +
+      field("homeVisibility", "На главной", a.homeVisibility || "auto", [["auto", "Автоматически"], ["show", "Показывать"], ["hide", "Скрыть"]]) +
       field("archive", "В архиве", a.archive, "checkbox"),
     (x) => ({
       ...x,
@@ -299,7 +300,7 @@ function journal() {
         : b.date.localeCompare(a.date),
     );
   return (
-    btn("＋ Операция", () => entry(), "primary") +
+    `<div class=grid>${btn("＋ Операция", () => entry(), "primary")}${btn("⇄ Перевод", () => entry({type: types[2], date: today(), owner: "Я"}))}${btn("⇩ Импорт", loadFile)}</div>` +
     `<section>${links()}</section><section><form id=filters>${dates()}${field("account", "Счёт", filters.account, ["", ...accounts()])}${field("type", "Тип", filters.type, ["", ...types])}${field("q", "Поиск", filters.q)}${field("sort", "Сортировка", filters.sort, ["Дата", "Сумма"])}<button>Применить</button>${btn(
       "Изменить выбор",
       () => {
@@ -331,13 +332,17 @@ const dates = () =>
 const loadFile = () =>
   importer({ form, field, esc, d, accounts, change, btn, modal, render });
 function home() {
+  const z = totals(d), b = budget(d, period(), today()), visible = homeAccounts(d);
+  const preferred = [...visible].sort((a, b) => balance(d, b) - balance(d, a))[0];
+  const openEntry = type => entry({ type, date: today(), owner: "Я", account: preferred?.id });
+  const cardRows = visible.map(a => line(btn(esc(a.name), () => account(a)), fmt(balance(d, a)))).join("");
+  const uncertain = z.unassigned > 0 || d.accounts.some(a => a.actual != null && a.end === today() && a.actual !== balance(d,a,today()));
   return (
-    `<section class=hero>На всех счетах<h1>${fmt(d.accounts.reduce((s, a) => s + balance(d, a), 0))}</h1></section><div class=grid>${btn("⇩ Импорт", loadFile)}${types
-      .slice(0, 3)
-      .map((type) =>
-        btn("＋ " + type, () => entry({ type, date: today(), owner: "Я" })),
-      )
-      .join("")}</div>` + overview()
+    `<section class="hero home-balance"><small>Свободные личные деньги</small><h1>${fmt(z.free)}</h1><small>Без накоплений и налогового резерва</small>${uncertain ? "<small>Есть суммы, требующие сверки. Подробности в анализе.</small>" : ""}</section>` +
+    `<div class="grid home-actions">${btn("＋ Доход", () => openEntry(types[0]), "primary")}${btn("− Расход", () => openEntry(types[1]), "expense-action")}</div>` +
+    `<section class="home-limit"><small>Можно потратить сегодня</small>${b.days ? `<h1>${fmt(Math.max(0,b.left))}</h1><small>${b.left < 0 ? "Лимит превышен на " + fmt(-b.left) + " · " : ""}До зарплаты: ${b.days} дн.</small>` : "<p>Укажи дату следующей зарплаты</p>"}${btn(b.days ? "Настроить бюджет" : "Задать дату", preferences, "subtle")}</section>` +
+    block("Мои карты и деньги", cardRows || "<small>Нет видимых счетов с остатком</small>") +
+    btn("Все счета", () => { page = 2; render(); scrollTo(0, 0); }, "all-accounts")
   );
 }
 const block = (t, body) => `<section><h2>${t}</h2>${body}</section>`;
@@ -347,7 +352,7 @@ const stats = (items) =>
     .join("");
 const range = () =>
   `<form id=filters>${dates()}<button class=wide>Применить период</button></form>`;
-function overview() {
+function budgetDetails() {
   let z = totals(d),
     p = report(period()),
     b = budget(d, period(), today());
@@ -364,8 +369,7 @@ function overview() {
     ) +
     block(
       "За период",
-      range() +
-        stats({
+      stats({
           "Личный доход": p.income,
           Расходы: p.expense,
           "Цель накоплений": b.target,
@@ -614,7 +618,7 @@ function analysis() {
             ),
           )
           .join(""),
-    )
+     ) + "<details><summary>Подробности бюджета и сверки</summary>" + budgetDetails() + "</details>"
   );
 }
 
