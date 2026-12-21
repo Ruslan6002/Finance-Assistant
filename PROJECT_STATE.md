@@ -36,3 +36,5 @@ import.js, preview.js, app.js, style, tests, README, Pages workflow. 13 unit che
 - Next active work order: WORK_ORDER_0.2.0.md (READY). UX simplification, account editing, bank import/reconciliation, category search, budget and acceptance tests. Specification committed; implementation not yet started under this order. Resume on develop and verify current CI before changes.
 
 - Stage 1 (0.2.0-preview.1): compact income/expense form on home, positive amount validation, active account selection, optional date/owner/comment, existing full editor retained. No schema or calculation changes. CI required before Pages deployment; physical iPhone acceptance pending. Stop after deployment for user feedback; next stage account editor.
+
+- 0.2.0 checkpoint: stages 2–6 implementation committed in chat-0.2.0; stage-0.2.test.js added. Tests not executed yet. Real PDFs, browser/iPhone, full reconciliation and migration remain unverified. Next: run CI on development branch before merging/publishing.
