@@ -26,3 +26,5 @@ Check off only verified tasks; add granular subtasks as needed. See SPEC.md.
 - [ ] Stage 1 quick entry implemented; verify CI, Pages and physical iPhone before marking accepted. Next: account editor only after user approval.
 
 - 0.2.0 checkpoint: stages 2–6 implementation committed in chat-0.2.0; stage-0.2.test.js added. Tests not executed yet. Real PDFs, browser/iPhone, full reconciliation and migration remain unverified. Next: run CI on development branch before merging/publishing.
+
+- [ ] Verify sandbox isolation, restart, reset, JSON restore and return to real mode in browser before publishing.

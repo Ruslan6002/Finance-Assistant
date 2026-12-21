@@ -1,8 +1,10 @@
 import { initial, validate, check } from "./core.js";
 let db;
+export const testMode = new URLSearchParams(globalThis.location?.search || "").get("mode") === "test";
+export const databaseName = testMode ? "finance-assistant-sandbox" : "finance-assistant";
 export function open() {
   return new Promise((resolve, reject) => {
-    let q = indexedDB.open("finance-assistant", 1);
+    let q = indexedDB.open(databaseName, 1);
     q.onupgradeneeded = () =>
       q.result.createObjectStore("ledger").put(initial(), 1);
     q.onerror = () => reject(q.error);

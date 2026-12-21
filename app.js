@@ -2,8 +2,9 @@ import { verify, homeAccounts } from "./finance.js";
 import { budget, vehicle } from "./finance.js";
 import { importer, excel, download } from "./preview.js";
 import { audit, totals, report, matches } from "./finance.js";
-import { open, write } from "./db.js";
+import { open, write, testMode } from "./db.js";
 import {
+  initial,
   types,
   uid,
   today,
@@ -540,8 +541,22 @@ async function exportBase64() {
   modal.querySelector(".primary").textContent = "Копировать";
   modal.querySelector("textarea").onclick = e => e.target.select();
 }
+function switchMode() {
+  if (modal.open) return;
+  const url = new URL(location.href);
+  if (testMode) url.searchParams.delete("mode");
+  else url.searchParams.set("mode", "test");
+  location.assign(url.href);
+}
+async function resetSandbox() {
+  check(testMode, "Сброс доступен только в тестовом режиме");
+  if (!confirm("Удалить только тестовые данные?")) return;
+  await change(n => { const fresh = initial(); fresh.rev = n.rev; for (const k of Object.keys(n)) delete n[k]; Object.assign(n, fresh); });
+  render();
+}
 function settings() {
   return (
+    block("Тестовый режим", btn(testMode ? "Вернуться к реальным данным" : "Включить тестовый режим", switchMode) + (testMode ? btn("Сбросить тестовые данные", resetSandbox) : "") + "<small>Отдельная база. Для копирования реальных данных экспортируйте JSON и восстановите его в тестовом режиме.</small>") +
     block("Планирование", btn("Бюджет и авто", preferences) + btn("Категории", manageCategories)) +
     block(
       "Данные",
@@ -554,7 +569,7 @@ function settings() {
         btn("Восстановить Base64", restoreBase64) +
         btn("Скопировать Base64", exportBase64),
     ) +
-    block("Обновления", btn("Проверить доступные обновления", () => checkUpdates(true)) + "<small>Новые версии устанавливаются после подтверждения. Данные сохраняются.</small>") + "<small>0.2.0-preview.1 · Только на устройстве</small>"
+    block("Обновления", btn("Проверить доступные обновления", () => checkUpdates(true)) + "<small>Новые версии устанавливаются после подтверждения. Данные сохраняются.</small>") + "<small>0.2.0-preview.2 · Только на устройстве</small>"
   );
 }
 function analysis() {
@@ -699,7 +714,7 @@ function render() {
     )
     .join("");
   $("main").innerHTML =
-    `<small>FINANCE ASSISTANT</small><h1>${tabs[page]}</h1>` +
+    `<small>FINANCE ASSISTANT</small>${testMode ? `<section style="border:2px solid #d97706"><strong>ТЕСТОВЫЙ РЕЖИМ</strong><small>Реальные данные не изменяются.</small>${btn("Выйти из тестового режима", switchMode)}</section>` : ""}<h1>${tabs[page]}</h1>` +
     [
       home,
       journal,
