@@ -16,7 +16,10 @@ const files = [
   "vendor/exceljs.min.js",
 ];
 self.oninstall = (e) =>
-  e.waitUntil(caches.open(cacheName).then((c) => c.addAll(files)));
+  e.waitUntil(caches.open(cacheName).then((c) => c.addAll(files.map(path => new Request(path, { cache: "reload" })))));
+self.onmessage = (e) => {
+  if (e.data?.type === "SKIP_WAITING") e.waitUntil(self.skipWaiting());
+};
 self.onactivate = (e) =>
   e.waitUntil(
     (async () => {
