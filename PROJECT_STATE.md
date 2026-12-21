@@ -28,3 +28,5 @@ import.js, preview.js, app.js, style, tests, README, Pages workflow. 13 unit che
 - Pages source enabled. pages.yml reuses tested artifact from run 50763831201 for this publication only. No repeated tests. Next confirm deployment and live preview URL. Physical iPhone and bank layouts pending.
 
 - Added Base64 UTF-8 restore and export in app.js; shared JSON validation and transactional restore. Publication via develop push; CI and physical iPhone verification pending. No user data committed.
+
+- PWA update prompt and manual check added in app.js/sw.js; checks on launch, foreground, online and every 15 minutes while visible; opt-in activation, defer while editor open. IndexedDB untouched. CI and on-device update transition pending; verify from old installed build, cancel/retry, offline error and data retention.
