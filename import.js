@@ -103,6 +103,8 @@ export function table(data, meta = {}) {
       errors.push(index + 2 + " · " + e.message + " · " + cells.join(" "));
     }
   });
+  for (let row of rows)
+    row.original = [row.date, row.amount, row.party, row.purpose];
   return { rows, errors, meta };
 }
 const amountPattern =
@@ -120,6 +122,10 @@ export function statement(lines, source) {
     opening: extract(/начальн|входящ|на начало/i),
     closing: extract(/конечн|исходящ|на конец/i),
   };
+  for (let key of ["opening", "closing"]) {
+    let tokens = meta[key].match(amountPattern);
+    if (tokens?.length === 1) meta[key + "Tiyn"] = value(tokens[0]);
+  }
   let data = [
       ["Дата", "Сумма", "Описание", "Контрагент", "id", "Статус", "Комиссия"],
     ],
@@ -233,10 +239,12 @@ export function suggest(existing, rows) {
         x.account === r.account &&
         (r.bankId && x.bankId
           ? r.bankId === x.bankId
-          : x.date === r.date &&
-            x.amount === r.amount &&
-            x.party === r.party &&
-            x.purpose === r.purpose),
+          : JSON.stringify(
+              x.original || [x.date, x.amount, x.party, x.purpose],
+            ) ===
+            JSON.stringify(
+              r.original || [r.date, r.amount, r.party, r.purpose],
+            )),
     );
     if (b) used.add(b.id);
     let action = !b
@@ -258,9 +266,9 @@ export function merge(d, items) {
         ...b,
         ...r,
         id: b.id,
-        owner: b.owner,
+        owner: r.owner || b.owner,
         category: b.category,
-        type: b.type,
+        type: r.type,
       };
     } else {
       check(

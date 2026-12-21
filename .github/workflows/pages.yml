@@ -24,6 +24,11 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: node --test *.test.js
       - run: bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: finance-assistant-preview
+          path: dist
+          retention-days: 14
       - uses: actions/configure-pages@v5
         with:
           enablement: true

@@ -40,45 +40,60 @@ export function importer({
             )?.[1] || "";
       }
       pending = suggest(d.rows, result.rows);
+      const ambiguous = pending.filter(
+        ({ b, r }) => b && (!r.bankId || !b.bankId || r.amount !== b.amount),
+      );
+
       setTimeout(
         () =>
           form(
             "Проверка · " + pending.length,
-            `<small class=wide>${esc(Object.values(result.meta).filter(Boolean).join(" · "))} → ${esc(d.accounts.find((a) => a.id === x.account).name)}<br>Ошибки (${result.errors.length}) · ${esc(result.errors.join(" / "))}</small>` +
+            `<small class=wide>${esc(
+              Object.values(result.meta)
+                .filter((v) => v && typeof v === "string")
+                .join(" · "),
+            )} → ${esc(d.accounts.find((a) => a.id === x.account).name)}<br>Ошибки (${result.errors.length}) · ${esc(result.errors.join(" / "))}</small>` +
               pending
                 .map(
                   ({ r, b, action }, i) =>
                     `<section class="wide grid"><b class=wide>${i + 1} · ${esc(r.bankId)} ${b ? "Совпадение · " + esc(b.status) : ""}</b>${field("a" + i, "Действие", action, b ? ["Пропустить", "Заменить", "Добавить"] : ["Добавить", "Пропустить"])}${field("d" + i, "Дата", r.date, "date")}${field("m" + i, "Сумма ±", r.amount / 100, "sum")}${field(
                       "t" + i,
                       "Тип",
-                      r.type,
+                      b?.type || r.type,
                       types.filter((_, i) => ![2, 12, 13, 14].includes(i)),
-                    )}${field("p" + i, "Назначение", r.purpose)}${field("c" + i, "Контрагент", r.party)}${field("o" + i, "Владелец", r.owner)}${field("s" + i, "Статус", r.status, ["Проведено", "Ожидает"])}</section>`,
+                    )}${field("p" + i, "Назначение", r.purpose)}${field("c" + i, "Контрагент", r.party)}${field("o" + i, "Владелец", b?.owner || r.owner)}${field("s" + i, "Статус", r.status, ["Проведено", "Ожидает"])}</section>`,
                 )
                 .join(""),
             (y) =>
-              change((n) =>
-                merge(
-                  n,
-                  pending.map(({ r, b }, i) => ({
-                    b,
-                    action: y["a" + i],
-                    r: {
-                      ...r,
-                      date: y["d" + i],
-                      amount:
-                        y["a" + i] === "Пропустить"
-                          ? r.amount
-                          : money(y["m" + i]),
-                      type: y["t" + i],
-                      purpose: y["p" + i],
-                      party: y["c" + i],
-                      owner: y["o" + i],
-                      status: y["s" + i],
-                    },
-                  })),
-                ),
-              ),
+              !ambiguous.length ||
+              confirm(
+                "Неоднозначных совпадений: " +
+                  ambiguous.length +
+                  ". Проверили выбранные действия?",
+              )
+                ? change((n) =>
+                    merge(
+                      n,
+                      pending.map(({ r, b }, i) => ({
+                        b,
+                        action: y["a" + i],
+                        r: {
+                          ...r,
+                          date: y["d" + i],
+                          amount:
+                            y["a" + i] === "Пропустить"
+                              ? r.amount
+                              : money(y["m" + i]),
+                          type: y["t" + i],
+                          purpose: y["p" + i],
+                          party: y["c" + i],
+                          owner: y["o" + i],
+                          status: y["s" + i],
+                        },
+                      })),
+                    ),
+                  )
+                : Promise.reject(new Error("Проверьте совпадения")),
           ),
         0,
       );

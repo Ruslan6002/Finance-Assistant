@@ -33,3 +33,15 @@ test("overlap, repeated payments, pending", () => {
   assert.equal(d.rows[0].status, "Проведено");
   assert.equal(d.rows.length, 2);
 });
+test("manual changes retain statement identity and balance metadata", () => {
+  let x = statement(
+    ["Kaspi Gold", "На начало 1 000,00 ₸", "01.01.2026 +500,00 Shop"],
+    "synthetic",
+  );
+  assert.equal(x.meta.openingTiyn, 100000);
+  let d = { rows: [] };
+  merge(d, suggest([], x.rows));
+  d.rows[0].purpose = "edited";
+  merge(d, suggest(d.rows, x.rows));
+  assert.equal(d.rows.length, 1);
+});

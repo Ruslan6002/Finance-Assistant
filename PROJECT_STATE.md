@@ -21,3 +21,6 @@ Pages workflow prepared under .github/workflows. Build and mobile verified local
 
 ### Verify fee-aware matching and offline WebKit acceptance
 app.js, finance.js, tests, formatted modules. 12 tests plus mobile Chromium and WebKit passed (synthetic PDF, XLSX, CSV, JSON, offline). Pages creation denied in run 50763279961. Next enable Pages Source GitHub Actions then rerun. Keep preview until statement layouts verified.
+
+### Keep edited imports idempotent and retain a downloadable build
+import.js, preview.js, app.js, style, tests, README, Pages workflow. 13 unit checks plus both mobile engines passed. Stage 3 tested on synthetic formats only. Stage 5 build retained before deployment. Pages creation returned Resource not accessible by integration. Next enable GitHub Actions in Settings > Pages and rerun Finance Pages for develop. Verify public URL, bank-specific multiline samples and physical iPhone before stable.

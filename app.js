@@ -161,6 +161,7 @@ function entry(r = { date: today(), type: types[1], owner: "Я" }) {
       field("category", "Категория", r.category, cat()) +
       field("party", "Контрагент", r.party) +
       field("purpose", "Назначение", r.purpose) +
+      "<details class=wide><summary>Доли, налог, авто и комментарий</summary><div class=grid>" +
       field("split", "Доли · Я=100;Анна=50", r.split) +
       field("taxPeriod", "Период налога", r.taxPeriod) +
       field("km", "Пробег, км", r.km, "number") +
@@ -168,7 +169,7 @@ function entry(r = { date: today(), type: types[1], owner: "Я" }) {
       field("price", "₸ / л", r.price, "sum") +
       field("full", "Полный бак", r.full, "checkbox") +
       field("comment", "Комментарий", r.comment) +
-      `<small class=wide>${esc(r.source || "Вручную")} ${esc(r.id)}</small>`,
+      `</div></details><small class=wide>${esc(r.source || "Вручную")} ${esc(r.id)}</small>`,
     (x) => {
       x.owner = x.owner.trim();
       x.liters = x.liters.replace(",", ".");
