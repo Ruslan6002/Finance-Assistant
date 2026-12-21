@@ -155,3 +155,11 @@ dialog section {
 dialog section :is(input, select) {
   background: var(--card);
 }
+
+/* Minimal home: two actions, one daily limit, everyday accounts. */
+.home-balance h1 { font-size: clamp(29px, 8vw, 40px); margin: 9px 0; }
+.home-actions button { min-height: 52px; font-size: 17px; }
+button.expense-action { color: light-dark(#a42c36,#ff9da6); background: light-dark(#ffe9eb,#432529); }
+.home-limit h1 { margin: 7px 0; color: var(--green); font-size: 32px; }
+.home-limit .subtle { display: block; background: none; padding: 3px 0; font-size: 13px; min-height: 30px; }
+.all-accounts { display: block; width: 100%; background: none; font-size: 14px; }
