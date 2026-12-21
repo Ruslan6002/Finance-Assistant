@@ -238,3 +238,14 @@ export function verify(d) {
   budget(d, d.rows, new Date().toISOString().slice(0, 10));
   return d;
 }
+
+/** Account visibility is presentation only; never changes accounting totals. */
+export function homeAccounts(d) {
+  return d.accounts.filter(a => {
+    if (a.archive || a.homeVisibility === "hide") return false;
+    if (a.homeVisibility === "show") return true;
+    if (/депозит|копилка|qorjin|вклад|накоплен|резерв|deposit|savings|(?:^|[\s—-])ип(?:$|[\s—-])/i.test(a.name)) return false;
+    if (d.rows.some(r => posted(r) && r.to === a.id && [types[12], types[14]].includes(r.type))) return false;
+    return balance(d, a) !== 0;
+  });
+}
