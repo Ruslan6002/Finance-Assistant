@@ -114,15 +114,22 @@ export function report(rows) {
 export function totals(d) {
   let z = report(d.rows),
     assets = d.accounts.reduce((s, a) => safe(s + balance(d, a)), 0);
+  const reserved = (kind, legacy, typesForKind) => {
+    const typed = d.accounts.filter(a => a.kind === kind);
+    const covered = typed.reduce((sum,a) => sum + d.rows.filter(r => posted(r) && typesForKind.includes(r.type)).reduce((v,r) => v + (r.to === a.id ? -r.amount : r.account === a.id ? r.amount : 0),0),0);
+    return safe(Math.max(0,legacy-covered) + typed.reduce((sum,a)=>sum+Math.max(0,balance(d,a)),0));
+  };
+  const savings = reserved("savings",z.savings,[types[12],types[13]]);
+  const reserve = reserved("tax",z.reserve,[types[14],types[15]]);
   return {
     ...z,
+    savings, reserve,
     assets,
     free: safe(
       assets -
         [...z.owners.values()].reduce((s, n) => s + Math.max(0, n), 0) -
         z.unassigned -
-        Math.max(0, z.savings) -
-        Math.max(0, z.reserve),
+        savings - reserve,
     ),
     net: safe(assets - z.foreign - z.unknown + z.lent - z.owed),
   };
@@ -244,6 +251,7 @@ export function homeAccounts(d) {
   return d.accounts.filter(a => {
     if (a.archive || a.homeVisibility === "hide") return false;
     if (a.homeVisibility === "show") return true;
+    if (a.kind) return ["card","cash"].includes(a.kind) && balance(d,a) !== 0;
     if (/депозит|копилка|qorjin|вклад|накоплен|резерв|deposit|savings|(?:^|[\s—-])ип(?:$|[\s—-])/i.test(a.name)) return false;
     if (d.rows.some(r => posted(r) && r.to === a.id && [types[12], types[14]].includes(r.type))) return false;
     return balance(d, a) !== 0;
