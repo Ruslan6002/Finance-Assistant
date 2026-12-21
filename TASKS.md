@@ -15,3 +15,5 @@ Check off only verified tasks; add granular subtasks as needed. See SPEC.md.
 - import.js, preview.js, app.js, style, tests, README, Pages workflow. 13 unit checks plus both mobile engines passed. Stage 3 tested on synthetic formats only. Stage 5 build retained before deployment. Pages creation returned Resource not accessible by integration. Next enable GitHub Actions in Settings > Pages and rerun Finance Pages for develop. Verify public URL, bank-specific multiline samples and physical iPhone before stable.
 
 - Pages source enabled. pages.yml reuses tested artifact from run 50763831201 for this publication only. No repeated tests. Next confirm deployment and live preview URL. Physical iPhone and bank layouts pending.
+
+- [ ] Verify Base64 restore/export and new PWA update notification/manual check on physical iPhone, including deferred activation, offline handling and retained data.
