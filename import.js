@@ -1,5 +1,6 @@
 import { types, uid, money, check } from "./core.js";
 const profiles = [
+  ["Kaspi Депозит", /kaspi|каспи/i, /депозит|вклад|deposit/i],
   ["Kaspi Gold", /kaspi\s*gold/i],
   ["Halyk QORJIN", /halyk|халык|народный банк/i, /qorjin|депозит|вклад/i],
   ["Halyk ИП", /halyk|халык|народный банк/i, /\bIP\b|ИП\s|бизнес|business/i],
@@ -110,6 +111,7 @@ export function table(data, meta = {}) {
 const amountPattern =
   /[+−-]?\s*\d(?:[\d \u00a0]*\d)?[.,]\d{2}(?:\s*(?:₸|KZT|тг))?/gi;
 export function statement(lines, source) {
+  check(lines.some(l=>l.trim()), "PDF без текстового слоя. Загрузите электронную выписку банка.");
   let text = lines.join("\n"),
     profile = profiles.find(([, a, b]) => a.test(text) && (!b || b.test(text)));
   check(profile, "Неизвестный формат PDF");
@@ -126,6 +128,8 @@ export function statement(lines, source) {
     let tokens = meta[key].match(amountPattern);
     if (tokens?.length === 1) meta[key + "Tiyn"] = value(tokens[0]);
   }
+  const dates = meta.period.match(/\d{2}[./]\d{2}[./]\d{2,4}|\d{4}-\d\d-\d\d/g) || [];
+  if(dates.length===2){try{meta.from=date(dates[0]);meta.until=date(dates[1]);}catch{delete meta.from;delete meta.until;}}
   let data = [
       ["Дата", "Сумма", "Описание", "Контрагент", "id", "Статус", "Комиссия"],
     ],
@@ -178,6 +182,9 @@ export function statement(lines, source) {
   }
   let out = table(data, meta);
   out.errors.push(...errors);
+  if(meta.openingTiyn != null && meta.closingTiyn != null){
+    meta.difference = meta.closingTiyn-meta.openingTiyn-out.rows.filter(r=>r.status==="Проведено").reduce((sum,r)=>sum+r.amount,0);
+  }
   return out;
 }
 export async function parse(file) {
