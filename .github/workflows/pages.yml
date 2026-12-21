@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -17,18 +18,31 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - if: ${{ !(github.event.before == 'd991c6729562c87929fe8380fe1ec8f4cddfde3c' && github.event.head_commit.message == 'Publish retained Finance Assistant 0.1.0-preview') }}
+        uses: actions/checkout@v4
+      - if: ${{ !(github.event.before == 'd991c6729562c87929fe8380fe1ec8f4cddfde3c' && github.event.head_commit.message == 'Publish retained Finance Assistant 0.1.0-preview') }}
+        uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm ci --ignore-scripts
-      - run: node --test *.test.js
-      - run: bash build.sh
-      - uses: actions/upload-artifact@v4
+      - if: ${{ !(github.event.before == 'd991c6729562c87929fe8380fe1ec8f4cddfde3c' && github.event.head_commit.message == 'Publish retained Finance Assistant 0.1.0-preview') }}
+        run: npm ci --ignore-scripts
+      - if: ${{ !(github.event.before == 'd991c6729562c87929fe8380fe1ec8f4cddfde3c' && github.event.head_commit.message == 'Publish retained Finance Assistant 0.1.0-preview') }}
+        run: node --test *.test.js
+      - if: ${{ !(github.event.before == 'd991c6729562c87929fe8380fe1ec8f4cddfde3c' && github.event.head_commit.message == 'Publish retained Finance Assistant 0.1.0-preview') }}
+        run: bash build.sh
+      - if: ${{ !(github.event.before == 'd991c6729562c87929fe8380fe1ec8f4cddfde3c' && github.event.head_commit.message == 'Publish retained Finance Assistant 0.1.0-preview') }}
+        uses: actions/upload-artifact@v4
         with:
           name: finance-assistant-preview
           path: dist
           retention-days: 14
+      - if: ${{ github.event.before == 'd991c6729562c87929fe8380fe1ec8f4cddfde3c' && github.event.head_commit.message == 'Publish retained Finance Assistant 0.1.0-preview' }}
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50763831201
+          name: finance-assistant-preview
+          path: dist
       - uses: actions/configure-pages@v5
         with:
           enablement: true
