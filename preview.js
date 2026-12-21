@@ -44,7 +44,7 @@ export function importer({
       }
       pending = suggest(d.rows, result.rows);
       const ambiguous = pending.filter(
-        ({ b, r }) => b && (!r.bankId || !b.bankId || r.amount !== b.amount),
+        ({ ambiguous }) => ambiguous,
       );
 
       setTimeout(
@@ -58,8 +58,8 @@ export function importer({
             )} → ${esc(d.accounts.find((a) => a.id === x.account).name)}<br>Ошибки (${result.errors.length}) · ${esc(result.errors.join(" / "))}</small>` +
               pending
                 .map(
-                  ({ r, b, action }, i) =>
-                    `<section class="wide grid"><b class=wide>${i + 1} · ${esc(r.bankId)} ${b ? "Совпадение · " + esc(b.status) : ""}</b>${field("a" + i, "Действие", action, b ? ["Пропустить", "Заменить", "Добавить"] : ["Добавить", "Пропустить"])}${field("d" + i, "Дата", r.date, "date")}${field("m" + i, "Сумма ±", r.amount / 100, "sum")}${field(
+                  ({ r, b, action, ambiguous }, i) =>
+                    `<section class="wide grid"><b class=wide>${i + 1} · ${esc(r.bankId)} ${b ? (ambiguous ? "Требует проверки · " : "Совпадение · ") + esc(b.status) + " · " + esc(b.party || b.comment || b.purpose || b.category || "") : ""}</b>${field("a" + i, "Действие", ambiguous ? "Проверить" : action, b ? [...(ambiguous?["Проверить"]:[]),"Пропустить", "Заменить", "Добавить"] : ["Добавить", "Пропустить"])}${field("d" + i, "Дата", r.date, "date")}${field("m" + i, "Сумма ±", r.amount / 100, "sum")}${field(
                       "t" + i,
                       "Тип",
                       b?.type || r.type,
@@ -67,8 +67,9 @@ export function importer({
                     )}${field("p" + i, "Назначение", r.purpose)}${field("c" + i, "Контрагент", r.party)}${field("o" + i, "Владелец", b?.owner || r.owner)}${field("s" + i, "Статус", r.status, ["Проведено", "Ожидает"])}</section>`,
                 )
                 .join(""),
-            (y) =>
-              !ambiguous.length ||
+            (y) => {
+              check(!pending.some((_,i)=>y["a"+i]==="Проверить"),"Выберите действие для каждого спорного совпадения");
+              return !ambiguous.length ||
               confirm(
                 "Неоднозначных совпадений: " +
                   ambiguous.length +
@@ -96,7 +97,8 @@ export function importer({
                       })),
                     ),
                   )
-                : Promise.reject(new Error("Проверьте совпадения")),
+                : Promise.reject(new Error("Проверьте совпадения"));
+            },
           ),
         0,
       );
