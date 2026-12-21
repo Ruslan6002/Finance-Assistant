@@ -1,3 +1,4 @@
+import {importer,excel,download} from "./preview.js"
 import {audit,totals,report,matches} from './finance.js'
 import {open,write} from './db.js'
 import {types,uid,today,check,money,fmt,balance,validate,posted} from './core.js'
@@ -45,7 +46,8 @@ function journal(){
 let rows=period().filter(r=>(!filters.account||[r.account,r.to].includes(filters.account))&&(!filters.type||filters.type===r.type)&&JSON.stringify(r).toLowerCase().includes((filters.q||'').toLowerCase())).sort((a,b)=>filters.sort==='Сумма'?b.amount-a.amount:b.date.localeCompare(a.date))
 return btn('＋ Операция',()=>entry(),'primary')+`<section>${links()}</section><section><form id=filters>${dates()}${field('account','Счёт',filters.account,['',...accounts()])}${field('type','Тип',filters.type,['',...types])}${field('q','Поиск',filters.q)}${field('sort','Сортировка',filters.sort,['Дата','Сумма'])}<button>Применить</button>${btn('Изменить выбор',()=>{check(selected.size,'Выберите операции');form('Для выбранных',field('category','Категория','',cat())+field('owner','Владелец'),x=>change(n=>n.rows.filter(r=>selected.has(r.id)).forEach(r=>{if(x.category)r.category=x.category;if(x.owner){r.owner=x.owner;r.split=""}})))})}</form></section><section>${rows.map(r=>`<div class=row><input type=checkbox data-id="${esc(r.id)}">${btn(esc(r.party||r.type)+`<small>${esc(r.date)} · ${esc(name(r.account))} · ${esc(r.owner||'Уточнить')} · ${esc(r.status)}</small>`,()=>entry(r))}<strong>${fmt(r.amount)}</strong></div>`).join('')||'Нет операций за период'}</section>`}
 const dates=()=>field('from','С',filters.from,'date')+field('until','По',filters.until,'date')
-function home(){return `<section class=hero>На всех счетах<h1>${fmt(d.accounts.reduce((s,a)=>s+balance(d,a),0))}</h1></section><div class=grid>${types.slice(0,3).map(type=>btn('＋ '+type,()=>entry({type,date:today(),owner:'Я'}))).join('')}</div>`}
+const loadFile=()=>importer({form,field,esc,d,accounts,change,btn,modal,render})
+function home(){return `<section class=hero>На всех счетах<h1>${fmt(d.accounts.reduce((s,a)=>s+balance(d,a),0))}</h1></section><div class=grid>${btn('⇩ Импорт',loadFile)}${types.slice(0,3).map(type=>btn('＋ '+type,()=>entry({type,date:today(),owner:'Я'}))).join('')}</div>`}
 function render(){
 actions=[];selected.clear()
 $('nav').innerHTML=tabs.map((t,i)=>btn(`<b>${['⌂','⇅','▤','◴','⚙'][i]}</b>${t}`,()=>{page=i;render();scrollTo(0,0)},page===i?'active':'')).join('')

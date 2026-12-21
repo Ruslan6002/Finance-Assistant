@@ -6,3 +6,6 @@ app.js, core.js, db.js, HTML/CSS, mobile.cjs, package.json. Chromium 375px resta
 
 ### Calculate splits, reserves, liabilities and confirmed pairs
 Stage 2 core in finance.js, app.js and finance.test.js. Two unit scenarios and mobile passed. Separate fees only, embedded fee suggestions pending. Next build import adapters.
+
+### Bundle local PDF and spreadsheet readers with transactional preview
+Stage 3 import.js, preview.js, build.sh, lockfile, app and index. Six synthetic signed PDF text profiles and CSV overlap tests passed. Actual bank layouts and multiline records unverified. Next budget and analytics.
