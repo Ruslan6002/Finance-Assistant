@@ -157,6 +157,17 @@ export function matches(d, r) {
   }
 }
 
+export function allocations(d, now) {
+  const s=d.settings;
+  const start=s.budgetStart || now.slice(0,7)+"-01";
+  const buckets=[["fuelBudget","Топливо",["Топливо"]],["serviceBudget","Обслуживание авто",["Сервис","Замена масла","Запчасти"]]];
+  return buckets.map(([key,name,categories])=>{
+    const limit=s[key]||0;
+    const spent=report(d.rows.filter(r=>r.date>=start&&r.date<=now&&categories.includes(r.category))).expense;
+    const todaySpent=report(d.rows.filter(r=>r.date===now&&categories.includes(r.category))).expense;
+    return {key,name,limit,spent,left:Math.max(0,limit-spent),coveredToday:Math.max(0,Math.min(todaySpent,limit-Math.max(0,spent-todaySpent)))};
+  });
+}
 export function budget(d, rows, now) {
   let z = totals(d),
     s = d.settings;
@@ -164,10 +175,12 @@ export function budget(d, rows, now) {
     0,
     (Date.parse(s.payday) - Date.parse(now)) / 86400000 || 0,
   );
+  const buckets = allocations(d,now);
   let spent = report(
     d.rows.filter((r) => r.date === now && r.type !== types[15]),
   ).expense;
-  let pot = safe(z.free - (s.obligations || 0) - (s.emergency || 0));
+  spent = Math.max(0,spent-buckets.reduce((sum,b)=>sum+b.coveredToday,0));
+  let pot = safe(z.free - (s.obligations || 0) - (s.emergency || 0) - buckets.reduce((sum,b)=>sum+b.left,0));
   let day = days ? Math.floor(safe(pot + spent) / days) : 0;
   let target = safe(
     Number(
@@ -177,6 +190,7 @@ export function budget(d, rows, now) {
     ),
   );
   return {
+    buckets,
     days,
     day,
     left: days ? day - spent : 0,
@@ -238,9 +252,10 @@ export function verify(d) {
     check(!r.liters || Number.isFinite(+r.liters));
   }
   let s = d.settings;
-  for (let k of ["rate", "annual", "emergency", "obligations"])
+  for (let k of ["rate", "annual", "emergency", "obligations", "fuelBudget", "serviceBudget"])
     if (s[k] != null) check(safe(s[k]) >= 0);
   check(!s.payday || date(s.payday));
+  check(!s.budgetStart || date(s.budgetStart));
   check(!s.rules || typeof s.rules === "string");
   budget(d, d.rows, new Date().toISOString().slice(0, 10));
   return d;
