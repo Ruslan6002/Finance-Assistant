@@ -2,9 +2,9 @@
   "name": "finance-assistant",
   "version": "0.1.0-preview",
   "description": "Personal finance assistant PWA",
-  "main": "index.js",
   "scripts": {
-    "test": "node --test"
+    "test": "node --test *.test.js",
+    "build": "bash build.sh"
   },
   "repository": {
     "type": "git",

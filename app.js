@@ -1,103 +1,656 @@
-import {verify} from './finance.js'
-import {budget,vehicle} from './finance.js'
-import {importer,excel,download} from "./preview.js"
-import {audit,totals,report,matches} from './finance.js'
-import {open,write} from './db.js'
-import {types,uid,today,check,money,fmt,balance,validate,posted} from './core.js'
-const $=s=>document.querySelector(s),modal=$('dialog'),tabs=['Главная','Операции','Счета','Анализ','Настройки']
-let d,page=0,actions=[],filters={from:today().slice(0,7)+'01',until:today()},selected=new Set()
-const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
-const btn=(title,fn,c='')=>`<button type=button class="${c}" data-i="${actions.push(fn)-1}">${title}</button>`
-document.onclick=async e=>{let b=e.target.closest('[data-i]');if(b)try{await actions[b.dataset.i]()}catch(e){alert(e.message)}}
-const name=id=>d.accounts.find(a=>a.id===id)?.name||''
-const accounts=()=>d.accounts.map(a=>[a.id,a.name+(a.archive?' · архив':'')])
-function field(k,title,v='',type='text'){
-let options=Array.isArray(type)
-return `<label>${title}${options?`<select name="${k}">${type.map(o=>{let [id,t]=Array.isArray(o)?o:[o,o];return `<option value="${esc(id)}" ${id===v?'selected':''}>${esc(t)}</option>`}).join('')}</select>`:`<input name="${k}" ${type==='sum'?'inputmode=decimal':`type="${type}"`} value="${esc(v)}" ${type==='checkbox'&&v?'checked':''}>`}</label>`}
-function form(title,fields,save,extra=''){
-modal.innerHTML=`<form><h2>${title}</h2>${fields}${btn('Отмена',()=>modal.close())}<button class=primary>Сохранить</button>${extra}</form>`
-modal.showModal();modal.scrollTop=0
-modal.querySelector('form').onsubmit=async e=>{e.preventDefault();let f=e.target,b=f.querySelector('.primary');b.disabled=true
-try{let x=Object.fromEntries(new FormData(f));for(let i of f.querySelectorAll('[type=checkbox]'))x[i.name]=i.checked
-await save(x);modal.close();render()}catch(e){alert(e.message)}finally{b.disabled=false}}
+import { verify } from "./finance.js";
+import { budget, vehicle } from "./finance.js";
+import { importer, excel, download } from "./preview.js";
+import { audit, totals, report, matches } from "./finance.js";
+import { open, write } from "./db.js";
+import {
+  types,
+  uid,
+  today,
+  check,
+  money,
+  fmt,
+  balance,
+  validate,
+  posted,
+} from "./core.js";
+const $ = (s) => document.querySelector(s),
+  modal = $("dialog"),
+  tabs = ["Главная", "Операции", "Счета", "Анализ", "Настройки"];
+let d,
+  page = 0,
+  actions = [],
+  filters = { from: today().slice(0, 7) + "01", until: today() },
+  selected = new Set();
+const esc = (v) =>
+  String(v ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll('"', "&quot;");
+const btn = (title, fn, c = "") =>
+  `<button type=button class="${c}" data-i="${actions.push(fn) - 1}">${title}</button>`;
+document.onclick = async (e) => {
+  let b = e.target.closest("[data-i]");
+  if (b)
+    try {
+      await actions[b.dataset.i]();
+    } catch (e) {
+      alert(e.message);
+    }
+};
+const name = (id) => d.accounts.find((a) => a.id === id)?.name || "";
+const accounts = () =>
+  d.accounts.map((a) => [a.id, a.name + (a.archive ? " · архив" : "")]);
+function field(k, title, v = "", type = "text") {
+  let options = Array.isArray(type);
+  return `<label>${title}${
+    options
+      ? `<select name="${k}">${type
+          .map((o) => {
+            let [id, t] = Array.isArray(o) ? o : [o, o];
+            return `<option value="${esc(id)}" ${id === v ? "selected" : ""}>${esc(t)}</option>`;
+          })
+          .join("")}</select>`
+      : `<input name="${k}" ${type === "sum" ? "inputmode=decimal" : `type="${type}"`} value="${esc(v)}" ${type === "checkbox" && v ? "checked" : ""}>`
+  }</label>`;
 }
-async function change(fn){let next=structuredClone(d);fn(next);d=await write(verify(validate(next)));selected.clear()}
-function editor(group,obj,title,fields,parse,allow=true){
-form(title,fields,x=>change(n=>{let item={...obj,...parse(x),id:obj.id||uid()};if(obj.id)n[group][n[group].findIndex(a=>a.id===item.id)]=item;else n[group].push(item)}),obj.id&&allow?btn('Удалить',async()=>{if(confirm('Удалить запись?')){await change(n=>n[group]=n[group].filter(a=>a.id!==obj.id));modal.close();render()}}):'')}
-function account(a={start:today(),opening:0}){
-editor('accounts',a,'Счёт',field('name','Название',a.name)+field('start','Открыт',a.start,'date')+field('opening','Начало, ₸',a.opening/100,'sum')+field('end','Дата сверки',a.end,'date')+field('actual','Факт, ₸',a.actual==null?'':a.actual/100,'sum')+field('archive','В архиве',a.archive,'checkbox'),x=>({...x,opening:money(x.opening),actual:x.actual?money(x.actual):null}),!d.rows.some(r=>[r.account,r.to].includes(a.id)))}
-const cat=()=>['',...d.categories]
-function entry(r={date:today(),type:types[1],owner:'Я'}){
-editor('rows',r,'Операция',field('type','Тип',r.type,types)+field('amount','Сумма, ₸ (± для правок)',r.amount? r.type===types[19]?r.amount/100:Math.abs(r.amount)/100:'','sum')+field('account','Счёт',r.account||d.accounts.find(a=>!a.archive)?.id,accounts())+field('to','Куда перевести',r.to,['',...accounts()])+field('date','Дата',r.date,'date')+field('status','Статус',r.status,['Проведено','Ожидает'])+field('owner','Владелец (Я или имя)',r.owner)+field('category','Категория',r.category,cat())+field('party','Контрагент',r.party)+field('purpose','Назначение',r.purpose)+field('split','Доли · Я=100;Анна=50',r.split)+field('taxPeriod','Период налога',r.taxPeriod)+field('km','Пробег, км',r.km,'number')+field('liters','Литры',r.liters,'sum')+field('price','₸ / л',r.price,'sum')+field('full','Полный бак',r.full,'checkbox')+field('comment','Комментарий',r.comment)+`<small class=wide>${esc(r.source||'Вручную')} ${esc(r.id)}</small>`,x=>{
-x.liters=x.liters.replace(',','.');check(!x.liters||Number(x.liters)>0,'Литры');let i=types.indexOf(x.type),a=money(x.amount)
-if([2,12,13,14].includes(i))check(x.to,'Выберите получателя')
-if(![2,12,13,14].includes(i))x.to=''
-return {...x,source:r.source||'Вручную',amount:i===19?a:Math.abs(a)*([0,3,5,7,10,16+1,18].includes(i)?1:-1)}})}
-const line=(k,v)=>`<div class=row><span>${k}</span><strong>${v}</strong></div>`
-const period=()=>d.rows.filter(r=>(!filters.from||r.date>=filters.from)&&(!filters.until||r.date<=filters.until))
-function links(){
-let items=d.rows.filter(r=>posted(r)&&!r.to)
-return '<details><summary>Связать переводы и проверить пары</summary>'+items.map(r=>{
-let title=esc(r.date+' '+name(r.account)+' '+fmt(r.amount)+' '+(r.party||''))
-if(r.link)return r.amount<0?line(title+' → '+esc(name(items.find(b=>b.id===r.link).account)),btn('Отвязать',async()=>{await change(n=>n.rows.filter(b=>[r.id,r.link].includes(b.id)).forEach(b=>delete b.link));render()})):''
-if(r.amount>0)return ''
-let choices=matches(d,r)
-return '<details><summary>'+title+' · '+choices.length+'</summary>'+choices.map(b=>btn('Связать с '+esc(name(b.account)+' '+b.date+' '+(b.bankId||'')),async()=>{if(confirm('Подтвердить свой перевод? Комиссию учитывайте отдельно.')){await change(n=>{n.rows.find(x=>x.id===r.id).link=b.id;n.rows.find(x=>x.id===b.id).link=r.id});render()}})).join('')+'</details>'
-}).join('')+'</details>'}
-function journal(){
-let rows=period().filter(r=>(!filters.account||[r.account,r.to].includes(filters.account))&&(!filters.type||filters.type===r.type)&&JSON.stringify(r).toLowerCase().includes((filters.q||'').toLowerCase())).sort((a,b)=>filters.sort==='Сумма'?b.amount-a.amount:b.date.localeCompare(a.date))
-return btn('＋ Операция',()=>entry(),'primary')+`<section>${links()}</section><section><form id=filters>${dates()}${field('account','Счёт',filters.account,['',...accounts()])}${field('type','Тип',filters.type,['',...types])}${field('q','Поиск',filters.q)}${field('sort','Сортировка',filters.sort,['Дата','Сумма'])}<button>Применить</button>${btn('Изменить выбор',()=>{check(selected.size,'Выберите операции');form('Для выбранных',field('category','Категория','',cat())+field('owner','Владелец'),x=>change(n=>n.rows.filter(r=>selected.has(r.id)).forEach(r=>{if(x.category)r.category=x.category;if(x.owner){r.owner=x.owner;r.split=""}})))})}</form></section><section>${rows.map(r=>`<div class=row><input type=checkbox data-id="${esc(r.id)}">${btn(esc(r.party||r.type)+`<small>${esc(r.date)} · ${esc(name(r.account))} · ${esc(r.owner||'Уточнить')} · ${esc(r.status)}</small>`,()=>entry(r))}<strong>${fmt(r.amount)}</strong></div>`).join('')||'Нет операций за период'}</section>`}
-const dates=()=>field('from','С',filters.from,'date')+field('until','По',filters.until,'date')
-const loadFile=()=>importer({form,field,esc,d,accounts,change,btn,modal,render})
-function home(){return `<section class=hero>На всех счетах<h1>${fmt(d.accounts.reduce((s,a)=>s+balance(d,a),0))}</h1></section><div class=grid>${btn('⇩ Импорт',loadFile)}${types.slice(0,3).map(type=>btn('＋ '+type,()=>entry({type,date:today(),owner:'Я'}))).join('')}</div>`+overview()}
-const block=(t,body)=>`<section><h2>${t}</h2>${body}</section>`
-const stats=items=>Object.entries(items).map(([k,v])=>line(esc(k),typeof v==='number'?fmt(v):esc(v))).join('')
-const range=()=>`<form id=filters>${dates()}<button class=wide>Применить период</button></form>`
-function overview(){
-let z=totals(d),p=report(period()),b=budget(d,period(),today())
-return block('Свободно · '+fmt(z.free),stats({'Дней до зарплаты':String(b.days),'Лимит в день':b.days?b.day:'Задайте дату','Осталось сегодня':b.left,'До 7 дней':b.week,'После обязательств':b.pot})+btn('Настроить бюджет',preferences))+
-block('За период',range()+stats({'Личный доход':p.income,'Расходы':p.expense,'Цель накоплений':b.target,'Не хватает':b.gap}))+
-block('Остатки',stats({'Накопления':z.savings,'Налоговый резерв':z.reserve,'Чужие средства':z.foreign,'Не распределено':z.unknown,'Ожидает (нетто)':z.pending})+d.rows.filter(r=>!r.owner&&!r.split&&!r.link).map(r=>line(btn(esc(name(r.account)+' · '+r.date+' '+r.party),()=>entry(r)),fmt(r.amount))).join(''))}
-function preferences(){
-let s=d.settings
-form('План и категории',field('payday','Следующая зарплата',s.payday,'date')+field('rate','В накопления, %',(s.rate??1000)/100,'sum')+field('emergency','Непокрытый резерв',(s.emergency||0)/100,'sum')+field('obligations','Ещё не оплачено и не отложено',(s.obligations||0)/100,'sum')+field('annual','Налоги за год, план',(s.annual||0)/100,'sum')+field('due','Следующее ТО, км',s.due,'number')+field('oil','Масло, км',s.oil,'number')+field('custom','Новая категория')+`<label class=wide>Правила импорта · текст=категория, по одному на строку<textarea name=rules>${esc(s.rules)}</textarea></label><small class=wide>Обновляйте непокрытые суммы после оплаты. Для своих денег укажите «Я». Для перевода в резерв выберите отдельный счёт.</small>`,x=>change(n=>{
-for(let k of ['rate','obligations','emergency','annual']){x[k]=money(x[k]);check(x[k]>=0)}
-check(x.rate<=10000)
-if(x.custom&&!n.categories.includes(x.custom))n.categories.push(x.custom)
-n.settings=x}))}
-function restore(){
-form('Восстановить копию',field('backup','JSON','','file'),async x=>{
-let data=JSON.parse(await x.backup.text())
-check(Array.isArray(data.rows))
-let byId=new Map()
-for(let row of data.rows){check(!byId.has(row.id)||JSON.stringify(row)===JSON.stringify(byId.get(row.id)),'Конфликт ID');byId.set(row.id,row)}
-data.rows=[...byId.values()]
-verify(validate(data))
-if(!confirm(`Счетов: ${data.accounts.length}, операций: ${data.rows.length}, остаток: ${fmt(totals(data).assets)}. Заменить текущие данные?`))return
-d=await write({...data,rev:d.rev})
-})}
-function settings(){return block('Планирование',btn('Бюджет, авто и категории',preferences))+block('Данные',btn('Импорт',loadFile)+btn('Экспорт XLSX',()=>excel(d))+btn('Скачать JSON',()=>download(JSON.stringify(d),'finance.backup.json'))+btn('Восстановить JSON',restore))+'<small>0.1.0-preview · Только на устройстве</small>'}
-function analysis(){
-let rows=period(),z=totals(d),p=report(rows),s=d.settings,v=vehicle(d.rows)
-let km=Math.max(0,...d.rows.filter(posted).map(r=>+r.km||0))
-let month=today().slice(0,7),fuel=d.rows.filter(r=>posted(r)&&r.category==='Топливо'&&r.date.startsWith(month)).reduce((a,r)=>a-r.amount,0)
-let history=rows.filter(posted).sort((a,b)=>b.date.localeCompare(a.date))
-let taxes=report(d.rows.filter(r=>r.date.slice(0,4)===today().slice(0,4))).tax
-return block('Движение денег',range()+stats({'Доход':p.income,'Расход':p.expense,'Поток нетто':p.flow,'Проценты':p.interest,'Кешбэк':p.cashback,'Комиссии':p.fees,'Ожидают':p.pending}))+block('Расходы по категориям',stats(Object.fromEntries(p.cats)))+
-block('Доходы и налоги ИП',stats({'Выручка':p.business,'Расходы ИП':p.cost,'Налоги и взносы':p.tax,'Отложить за год ещё':Math.max(0,(s.annual||0)-taxes-z.reserve)})+history.filter(r=>[types[15],types[20]].includes(r.type)).map(r=>line(esc(r.taxPeriod||r.date)+' '+esc(r.category),fmt(-r.amount))).join(''))+
-block('Капитал сейчас',stats({'Личные чистые активы':z.net,'Взято за вычетом выплат':z.owed,'Выдано за вычетом возвратов':z.lent})+stats(Object.fromEntries(z.owners)))+
-block('Автомобиль',stats({'Топливо за месяц':fuel,'Прогноз на месяц':Math.round(fuel/new Date().getDate()*new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate()),'До ТО':s.due?s.due-km+' км':'—','До масла':s.oil?s.oil-km+' км':'—',...(v?{'л / 100 км':v.rate.toFixed(2),'₸ / км':v.price.toFixed(2),'км / день':v.daily?.toFixed(1)||'—'}:{})})+(v?'':'Нужны две заправки до полного бака.'))+
-block('Активы на конец дня',[...new Set(history.map(r=>r.date))].map(date=>line(esc(date),fmt(d.accounts.reduce((sum,a)=>sum+(a.start<=date?balance(d,a,date):0),0)))).join(''))+
-block('Накопления и переводы','<small>Показаны подтверждённые связи. Источник смешанных средств неизвестен.</small>'+history.filter(r=>r.to||r.link||r.type===types[17]).map(r=>line(btn(esc(r.date+' '+name(r.account)+' → '+name(r.to||d.rows.find(b=>b.id===r.link)?.account)),()=>entry(r)),fmt(r.amount))).join(''))}
-
-function render(){
-actions=[];selected.clear()
-$('nav').innerHTML=tabs.map((t,i)=>btn(`<b>${['⌂','⇅','▤','◴','⚙'][i]}</b>${t}`,()=>{page=i;render();scrollTo(0,0)},page===i?'active':'')).join('')
-$('main').innerHTML=`<small>FINANCE ASSISTANT</small><h1>${tabs[page]}</h1>`+[home,journal,()=>btn('＋ Счёт',()=>account(),'primary')+'<section>'+d.accounts.map(a=>line(btn(esc(a.name)+(a.archive?' · архив':''),()=>account(a)),fmt(balance(d,a))+(a.actual==null?"":"<small>Факт − расчёт "+fmt(a.actual-balance(d,a,a.end||today()))+"</small>"))).join('')+'</section>',analysis,settings][page]()
-if($('#filters'))$('#filters').onsubmit=e=>{e.preventDefault();filters=Object.fromEntries(new FormData(e.target));render()}
+function form(title, fields, save, extra = "") {
+  modal.innerHTML = `<form><h2>${title}</h2>${fields}${btn("Отмена", () => modal.close())}<button class=primary>Сохранить</button>${extra}</form>`;
+  modal.showModal();
+  modal.scrollTop = 0;
+  modal.querySelector("form").onsubmit = async (e) => {
+    e.preventDefault();
+    let f = e.target,
+      b = f.querySelector(".primary");
+    b.disabled = true;
+    try {
+      let x = Object.fromEntries(new FormData(f));
+      for (let i of f.querySelectorAll("[type=checkbox]"))
+        x[i.name] = i.checked;
+      await save(x);
+      modal.close();
+      render();
+    } catch (e) {
+      alert(e.message);
+    } finally {
+      b.disabled = false;
+    }
+  };
 }
-document.onchange=e=>{let id=e.target.dataset.id;if(id)e.target.checked?selected.add(id):selected.delete(id)}
-try{d=verify(await open());render()}catch(e){$('main').textContent=e.message}
+async function change(fn) {
+  let next = structuredClone(d);
+  fn(next);
+  d = await write(verify(validate(next)));
+  selected.clear();
+}
+function editor(group, obj, title, fields, parse, allow = true) {
+  form(
+    title,
+    fields,
+    (x) =>
+      change((n) => {
+        let item = { ...obj, ...parse(x), id: obj.id || uid() };
+        if (obj.id)
+          n[group][n[group].findIndex((a) => a.id === item.id)] = item;
+        else n[group].push(item);
+      }),
+    obj.id && allow
+      ? btn("Удалить", async () => {
+          if (confirm("Удалить запись?")) {
+            await change(
+              (n) => (n[group] = n[group].filter((a) => a.id !== obj.id)),
+            );
+            modal.close();
+            render();
+          }
+        })
+      : "",
+  );
+}
+function account(a = { start: today(), opening: 0 }) {
+  editor(
+    "accounts",
+    a,
+    "Счёт",
+    field("name", "Название", a.name) +
+      field("start", "Открыт", a.start, "date") +
+      field("opening", "Начало, ₸", a.opening / 100, "sum") +
+      field("end", "Дата сверки", a.end, "date") +
+      field(
+        "actual",
+        "Факт, ₸",
+        a.actual == null ? "" : a.actual / 100,
+        "sum",
+      ) +
+      field("archive", "В архиве", a.archive, "checkbox"),
+    (x) => ({
+      ...x,
+      opening: money(x.opening),
+      actual: x.actual ? money(x.actual) : null,
+    }),
+    !d.rows.some((r) => [r.account, r.to].includes(a.id)),
+  );
+}
+const cat = () => ["", ...d.categories];
+function entry(r = { date: today(), type: types[1], owner: "Я" }) {
+  editor(
+    "rows",
+    r,
+    "Операция",
+    field("type", "Тип", r.type, types) +
+      field(
+        "amount",
+        "Сумма, ₸ (± для правок)",
+        r.amount
+          ? r.type === types[19]
+            ? r.amount / 100
+            : Math.abs(r.amount) / 100
+          : "",
+        "sum",
+      ) +
+      field(
+        "account",
+        "Счёт",
+        r.account || d.accounts.find((a) => !a.archive)?.id,
+        accounts(),
+      ) +
+      field("to", "Куда перевести", r.to, ["", ...accounts()]) +
+      field("date", "Дата", r.date, "date") +
+      field("status", "Статус", r.status, ["Проведено", "Ожидает"]) +
+      field("owner", "Владелец (Я или имя)", r.owner) +
+      field("category", "Категория", r.category, cat()) +
+      field("party", "Контрагент", r.party) +
+      field("purpose", "Назначение", r.purpose) +
+      field("split", "Доли · Я=100;Анна=50", r.split) +
+      field("taxPeriod", "Период налога", r.taxPeriod) +
+      field("km", "Пробег, км", r.km, "number") +
+      field("liters", "Литры", r.liters, "sum") +
+      field("price", "₸ / л", r.price, "sum") +
+      field("full", "Полный бак", r.full, "checkbox") +
+      field("comment", "Комментарий", r.comment) +
+      `<small class=wide>${esc(r.source || "Вручную")} ${esc(r.id)}</small>`,
+    (x) => {
+      x.owner = x.owner.trim();
+      x.liters = x.liters.replace(",", ".");
+      check(!x.liters || Number(x.liters) > 0, "Литры");
+      let i = types.indexOf(x.type),
+        a = money(x.amount);
+      check(!r.link || i === types.indexOf(r.type), "Сначала отмените связь");
+      if ([2, 12, 13, 14].includes(i)) check(x.to, "Выберите получателя");
+      if (![2, 12, 13, 14].includes(i)) x.to = "";
+      return {
+        ...x,
+        source: r.source || "Вручную",
+        amount:
+          i === 19
+            ? a
+            : Math.abs(a) * ([0, 3, 5, 7, 10, 17, 18].includes(i) ? 1 : -1),
+      };
+    },
+  );
+}
+const line = (k, v) =>
+  `<div class=row><span>${k}</span><strong>${v}</strong></div>`;
+const period = () =>
+  d.rows.filter(
+    (r) =>
+      (!filters.from || r.date >= filters.from) &&
+      (!filters.until || r.date <= filters.until),
+  );
+function links() {
+  let items = d.rows.filter((r) => posted(r) && !r.to);
+  return (
+    "<details><summary>Связать переводы и проверить пары</summary>" +
+    items
+      .map((r) => {
+        let title = esc(
+          r.date +
+            " " +
+            name(r.account) +
+            " " +
+            fmt(r.amount) +
+            " " +
+            (r.party || ""),
+        );
+        if (r.link)
+          return r.amount < 0
+            ? line(
+                title +
+                  " → " +
+                  esc(name(items.find((b) => b.id === r.link).account)),
+                btn("Отвязать", async () => {
+                  await change((n) =>
+                    n.rows
+                      .filter((b) => [r.id, r.link].includes(b.id))
+                      .forEach((b) => {
+                        delete b.link;
+                        delete b.linkFee;
+                      }),
+                  );
+                  render();
+                }),
+              )
+            : "";
+        if (r.amount > 0) return line(title, "Входящий");
+        let choices = matches(d, r);
+        return (
+          "<details><summary>" +
+          title +
+          " · " +
+          choices.length +
+          "</summary>" +
+          choices
+            .map((b) =>
+              btn(
+                "Связать с " +
+                  esc(
+                    name(b.account) +
+                      " " +
+                      b.date +
+                      " " +
+                      (b.bankId || "") +
+                      " · " +
+                      fmt(b.amount) +
+                      " · комиссия " +
+                      fmt(-r.amount - b.amount),
+                  ),
+                async () => {
+                  if (
+                    confirm(
+                      "Подтвердить перевод и учесть разницу как комиссию " +
+                        fmt(-r.amount - b.amount) +
+                        "?",
+                    )
+                  ) {
+                    await change((n) => {
+                      Object.assign(
+                        n.rows.find((x) => x.id === r.id),
+                        { link: b.id, linkFee: -r.amount - b.amount },
+                      );
+                      n.rows.find((x) => x.id === b.id).link = r.id;
+                    });
+                    render();
+                  }
+                },
+              ),
+            )
+            .join("") +
+          "</details>"
+        );
+      })
+      .join("") +
+    "</details>"
+  );
+}
+function journal() {
+  let rows = period()
+    .filter(
+      (r) =>
+        (!filters.account || [r.account, r.to].includes(filters.account)) &&
+        (!filters.type || filters.type === r.type) &&
+        JSON.stringify(r)
+          .toLowerCase()
+          .includes((filters.q || "").toLowerCase()),
+    )
+    .sort((a, b) =>
+      filters.sort === "Сумма"
+        ? b.amount - a.amount
+        : b.date.localeCompare(a.date),
+    );
+  return (
+    btn("＋ Операция", () => entry(), "primary") +
+    `<section>${links()}</section><section><form id=filters>${dates()}${field("account", "Счёт", filters.account, ["", ...accounts()])}${field("type", "Тип", filters.type, ["", ...types])}${field("q", "Поиск", filters.q)}${field("sort", "Сортировка", filters.sort, ["Дата", "Сумма"])}<button>Применить</button>${btn(
+      "Изменить выбор",
+      () => {
+        check(selected.size, "Выберите операции");
+        form(
+          "Для выбранных",
+          field("category", "Категория", "", cat()) +
+            field("owner", "Владелец"),
+          (x) =>
+            change((n) =>
+              n.rows
+                .filter((r) => selected.has(r.id))
+                .forEach((r) => {
+                  if (x.category) r.category = x.category;
+                  if (x.owner) {
+                    r.owner = x.owner;
+                    r.split = "";
+                  }
+                }),
+            ),
+        );
+      },
+    )}</form></section><section>${rows.map((r) => `<div class=row><input type=checkbox data-id="${esc(r.id)}">${btn(esc(r.party || r.type) + `<small>${esc(r.date)} · ${esc(name(r.account))} · ${esc(r.owner || "Уточнить")} · ${esc(r.status)}</small>`, () => entry(r))}<strong>${fmt(r.amount)}</strong></div>`).join("") || "Нет операций за период"}</section>`
+  );
+}
+const dates = () =>
+  field("from", "С", filters.from, "date") +
+  field("until", "По", filters.until, "date");
+const loadFile = () =>
+  importer({ form, field, esc, d, accounts, change, btn, modal, render });
+function home() {
+  return (
+    `<section class=hero>На всех счетах<h1>${fmt(d.accounts.reduce((s, a) => s + balance(d, a), 0))}</h1></section><div class=grid>${btn("⇩ Импорт", loadFile)}${types
+      .slice(0, 3)
+      .map((type) =>
+        btn("＋ " + type, () => entry({ type, date: today(), owner: "Я" })),
+      )
+      .join("")}</div>` + overview()
+  );
+}
+const block = (t, body) => `<section><h2>${t}</h2>${body}</section>`;
+const stats = (items) =>
+  Object.entries(items)
+    .map(([k, v]) => line(esc(k), typeof v === "number" ? fmt(v) : esc(v)))
+    .join("");
+const range = () =>
+  `<form id=filters>${dates()}<button class=wide>Применить период</button></form>`;
+function overview() {
+  let z = totals(d),
+    p = report(period()),
+    b = budget(d, period(), today());
+  return (
+    block(
+      "Свободно · " + fmt(z.free),
+      stats({
+        "Дней до зарплаты": String(b.days),
+        "Лимит в день": b.days ? b.day : "Задайте дату",
+        "Осталось сегодня": b.left,
+        "До 7 дней": b.week,
+        "После обязательств": b.pot,
+      }) + btn("Настроить бюджет", preferences),
+    ) +
+    block(
+      "За период",
+      range() +
+        stats({
+          "Личный доход": p.income,
+          Расходы: p.expense,
+          "Цель накоплений": b.target,
+          "Не хватает": b.gap,
+        }),
+    ) +
+    block(
+      "Остатки",
+      stats({
+        Накопления: z.savings,
+        "Налоговый резерв": z.reserve,
+        "Чужие средства": z.foreign,
+        "Не распределено": z.unknown,
+        "Ожидает (нетто)": z.pending,
+      }) +
+        d.rows
+          .filter((r) => !r.owner && !r.split && !r.link)
+          .map((r) =>
+            line(
+              btn(esc(name(r.account) + " · " + r.date + " " + r.party), () =>
+                entry(r),
+              ),
+              fmt(r.amount),
+            ),
+          )
+          .join(""),
+    )
+  );
+}
+function preferences() {
+  let s = d.settings;
+  form(
+    "План и категории",
+    field("payday", "Следующая зарплата", s.payday, "date") +
+      field("rate", "В накопления, %", (s.rate ?? 1000) / 100, "sum") +
+      field("emergency", "Непокрытый резерв", (s.emergency || 0) / 100, "sum") +
+      field(
+        "obligations",
+        "Ещё не оплачено и не отложено",
+        (s.obligations || 0) / 100,
+        "sum",
+      ) +
+      field("annual", "Налоги за год, план", (s.annual || 0) / 100, "sum") +
+      field("due", "Следующее ТО, км", s.due, "number") +
+      field("oil", "Масло, км", s.oil, "number") +
+      field("custom", "Новая категория") +
+      `<label class=wide>Правила импорта · текст=категория, по одному на строку<textarea name=rules>${esc(s.rules)}</textarea></label><small class=wide>Обновляйте непокрытые суммы после оплаты. Для своих денег укажите «Я». Для перевода в резерв выберите отдельный счёт.</small>`,
+    (x) =>
+      change((n) => {
+        for (let k of ["rate", "obligations", "emergency", "annual"]) {
+          x[k] = money(x[k]);
+          check(x[k] >= 0);
+        }
+        check(x.rate <= 10000);
+        if (x.custom && !n.categories.includes(x.custom))
+          n.categories.push(x.custom);
+        n.settings = x;
+      }),
+  );
+}
+function restore() {
+  form("Восстановить копию", field("backup", "JSON", "", "file"), async (x) => {
+    let data = JSON.parse(await x.backup.text());
+    check(Array.isArray(data.rows));
+    let byId = new Map();
+    for (let row of data.rows) {
+      check(
+        !byId.has(row.id) ||
+          JSON.stringify(row) === JSON.stringify(byId.get(row.id)),
+        "Конфликт ID",
+      );
+      byId.set(row.id, row);
+    }
+    data.rows = [...byId.values()];
+    verify(validate(data));
+    if (
+      !confirm(
+        `Счетов: ${data.accounts.length}, операций: ${data.rows.length}, остаток: ${fmt(totals(data).assets)}. Заменить текущие данные?`,
+      )
+    )
+      return;
+    d = await write({ ...data, rev: d.rev });
+  });
+}
+function settings() {
+  return (
+    block("Планирование", btn("Бюджет, авто и категории", preferences)) +
+    block(
+      "Данные",
+      btn("Импорт", loadFile) +
+        btn("Экспорт XLSX", () => excel(d)) +
+        btn("Скачать JSON", () =>
+          download(JSON.stringify(d), "finance.backup.json"),
+        ) +
+        btn("Восстановить JSON", restore),
+    ) +
+    "<small>0.1.0-preview · Только на устройстве</small>"
+  );
+}
+function analysis() {
+  let rows = period(),
+    z = totals(d),
+    p = report(rows),
+    s = d.settings,
+    v = vehicle(d.rows);
+  let km = Math.max(0, ...d.rows.filter(posted).map((r) => +r.km || 0));
+  let month = today().slice(0, 7),
+    fuel = d.rows
+      .filter(
+        (r) =>
+          posted(r) && r.category === "Топливо" && r.date.startsWith(month),
+      )
+      .reduce((a, r) => a - r.amount, 0);
+  let history = rows
+    .filter(posted)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  let taxes = report(
+    d.rows.filter((r) => r.date.slice(0, 4) === today().slice(0, 4)),
+  ).tax;
+  return (
+    block(
+      "Движение денег",
+      range() +
+        stats({
+          Доход: p.income,
+          Расход: p.expense,
+          "Поток нетто": p.flow,
+          Проценты: p.interest,
+          Кешбэк: p.cashback,
+          Комиссии: p.fees,
+          Ожидают: p.pending,
+        }),
+    ) +
+    block("Расходы по категориям", stats(Object.fromEntries(p.cats))) +
+    block(
+      "Доходы и налоги ИП",
+      stats({
+        Выручка: p.business,
+        "Расходы ИП": p.cost,
+        "Налоги и взносы": p.tax,
+        "Отложить за год ещё": Math.max(0, (s.annual || 0) - taxes - z.reserve),
+      }) +
+        history
+          .filter((r) => [types[15], types[20]].includes(r.type))
+          .map((r) =>
+            line(
+              esc(r.taxPeriod || r.date) + " " + esc(r.category),
+              fmt(-r.amount),
+            ),
+          )
+          .join(""),
+    ) +
+    block(
+      "Капитал сейчас",
+      stats({
+        "Личные чистые активы": z.net,
+        "Взято за вычетом выплат": z.owed,
+        "Выдано за вычетом возвратов": z.lent,
+      }) + stats(Object.fromEntries(z.owners)),
+    ) +
+    block(
+      "Автомобиль",
+      stats({
+        "Топливо за месяц": fuel,
+        "Прогноз на месяц": Math.round(
+          (fuel / new Date().getDate()) *
+            new Date(
+              new Date().getFullYear(),
+              new Date().getMonth() + 1,
+              0,
+            ).getDate(),
+        ),
+        "До ТО": s.due ? s.due - km + " км" : "—",
+        "До масла": s.oil ? s.oil - km + " км" : "—",
+        ...(v
+          ? {
+              "л / 100 км": v.rate.toFixed(2),
+              "₸ / км": v.price.toFixed(2),
+              "км / день": v.daily?.toFixed(1) || "—",
+            }
+          : {}),
+      }) + (v ? "" : "Нужны две заправки до полного бака."),
+    ) +
+    block(
+      "Активы на конец дня",
+      [...new Set(history.map((r) => r.date))]
+        .map((date) =>
+          line(
+            esc(date),
+            fmt(
+              d.accounts.reduce(
+                (sum, a) => sum + (a.start <= date ? balance(d, a, date) : 0),
+                0,
+              ),
+            ),
+          ),
+        )
+        .join(""),
+    ) +
+    block(
+      "Накопления и переводы",
+      "<small>Показаны подтверждённые связи. Источник смешанных средств неизвестен.</small>" +
+        history
+          .filter((r) => r.to || r.link || r.type === types[17])
+          .map((r) =>
+            line(
+              btn(
+                esc(
+                  r.date +
+                    " " +
+                    name(r.account) +
+                    " → " +
+                    name(r.to || d.rows.find((b) => b.id === r.link)?.account),
+                ),
+                () => entry(r),
+              ),
+              fmt(r.amount),
+            ),
+          )
+          .join(""),
+    )
+  );
+}
 
+function render() {
+  actions = [];
+  selected.clear();
+  $("nav").innerHTML = tabs
+    .map((t, i) =>
+      btn(
+        `<b>${["⌂", "⇅", "▤", "◴", "⚙"][i]}</b>${t}`,
+        () => {
+          page = i;
+          render();
+          scrollTo(0, 0);
+        },
+        page === i ? "active" : "",
+      ),
+    )
+    .join("");
+  $("main").innerHTML =
+    `<small>FINANCE ASSISTANT</small><h1>${tabs[page]}</h1>` +
+    [
+      home,
+      journal,
+      () =>
+        btn("＋ Счёт", () => account(), "primary") +
+        "<section>" +
+        d.accounts
+          .map((a) =>
+            line(
+              btn(esc(a.name) + (a.archive ? " · архив" : ""), () =>
+                account(a),
+              ),
+              fmt(balance(d, a)) +
+                (a.actual == null
+                  ? ""
+                  : "<small>Факт − расчёт " +
+                    fmt(a.actual - balance(d, a, a.end || today())) +
+                    "</small>"),
+            ),
+          )
+          .join("") +
+        "</section>",
+      analysis,
+      settings,
+    ][page]();
+  if ($("#filters"))
+    $("#filters").onsubmit = (e) => {
+      e.preventDefault();
+      filters = Object.fromEntries(new FormData(e.target));
+      render();
+    };
+}
+document.onchange = (e) => {
+  let id = e.target.dataset.id;
+  if (id) e.target.checked ? selected.add(id) : selected.delete(id);
+};
+try {
+  d = verify(await open());
+  render();
+} catch (e) {
+  $("main").textContent = e.message;
+}
 
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>alert('Офлайн недоступен'))
+if ("serviceWorker" in navigator)
+  navigator.serviceWorker
+    .register("./sw.js")
+    .catch(() => alert("Офлайн недоступен"));

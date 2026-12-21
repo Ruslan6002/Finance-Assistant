@@ -18,3 +18,6 @@ Stage 5 app, finance, manifest, icon, service worker, HTML, build and mobile tes
 
 ### Deploy tested preview from develop to GitHub Pages
 Pages workflow prepared under .github/workflows. Build and mobile verified locally. Next verify GitHub run and public URL.
+
+### Verify fee-aware matching and offline WebKit acceptance
+app.js, finance.js, tests, formatted modules. 12 tests plus mobile Chromium and WebKit passed (synthetic PDF, XLSX, CSV, JSON, offline). Pages creation denied in run 50763279961. Next enable Pages Source GitHub Actions then rerun. Keep preview until statement layouts verified.
