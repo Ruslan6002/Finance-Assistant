@@ -138,6 +138,32 @@ function account(a = { start: today(), opening: 0 }) {
     btn("Удалить",async()=>{if(confirm("Удалить счёт?")){await change(n=>{n.accounts=n.accounts.filter(v=>v.id!==a.id)});modal.close();render();}}) : "");
 }
 const cat = () => ["", ...d.categories];
+function categoryField(value = "") {
+  const counts = new Map();
+  for (const r of d.rows) if (r.category) counts.set(r.category,(counts.get(r.category)||0)+1);
+  const sorted = [...new Set([...d.categories,...(value?[value]:[])])].sort((a,b)=>(counts.get(b)||0)-(counts.get(a)||0)||a.localeCompare(b,"ru"));
+  return '<label>Категория<input name="category" list="category-options" autocomplete="off" placeholder="Поиск или новая категория" value="'+esc(value)+'"><datalist id="category-options">'+sorted.map(c=>'<option value="'+esc(c)+'"></option>').join("")+'</datalist></label>';
+}
+function manageCategories() {
+  modal.innerHTML = '<h2>Категории</h2>'+btn("Добавить",()=>editCategory(""))+
+    d.categories.map(c=>line(esc(c),btn("Изменить",()=>editCategory(c)))).join("")+
+    btn("Закрыть",()=>modal.close());
+  if (!modal.open) modal.showModal();
+}
+function editCategory(old) {
+  if (modal.open) modal.close();
+  form(old?"Изменить категорию":"Новая категория",field("category","Название",old),x=>change(n=>{
+    const c=x.category.trim();
+    check(c,"Введите название");
+    check(!n.categories.some(v=>v!==old&&v.toLowerCase()===c.toLowerCase()),"Категория уже существует");
+    if(old){n.categories=n.categories.map(v=>v===old?c:v);for(const r of n.rows)if(r.category===old)r.category=c;
+      if(n.settings.rules)n.settings.rules=n.settings.rules.split("\\n").map(v=>{const i=v.indexOf("=");return i>=0&&v.slice(i+1).trim()===old?v.slice(0,i+1)+c:v}).join("\\n");
+    }else n.categories.push(c);
+  }),old?btn("Удалить",async()=>{
+    if(d.rows.some(r=>r.category===old)|| (d.settings.rules||"").split("\\n").some(v=>v.slice(v.indexOf("=")+1).trim()===old)){alert("Категория используется. Переименуйте её, чтобы сохранить историю.");return;}
+    if(confirm("Удалить категорию?")){await change(n=>{n.categories=n.categories.filter(v=>v!==old)});modal.close();render();}
+  }):"");
+}
 function quickEntry(type, preferred) {
   const date = today();
   const available = d.accounts.filter(a => !a.archive && a.start <= date);
@@ -145,7 +171,7 @@ function quickEntry(type, preferred) {
   const accountId = available.some(a => a.id === preferred) ? preferred : available[0].id;
   form(type, field("amount", "Сумма, ₸", "", "sum") +
     field("account", "Счёт", accountId, available.map(a => [a.id, a.name])) +
-    field("category", "Категория", "", cat()) +
+    categoryField() +
     '<details class=wide><summary>Дополнительно</summary><div class=grid>' +
     field("date", "Дата", date, "date") +
     field("owner", "Владелец", "Я") +
@@ -155,6 +181,8 @@ function quickEntry(type, preferred) {
       const amount = money(x.amount);
       check(amount > 0, "Введите сумму больше нуля");
       check(x.owner.trim(), "Укажите владельца");
+      x.category=x.category.trim();
+      if(x.category){const existing=n.categories.find(c=>c.toLowerCase()===x.category.toLowerCase());if(existing)x.category=existing;else n.categories.push(x.category);}
       n.rows.push({id: uid(), type, amount: type === types[0] ? amount : -amount,
         account: x.account, date: x.date, owner: x.owner.trim(), category: x.category,
         comment: x.comment, status: "Проведено", source: "Вручную"});
@@ -510,7 +538,7 @@ async function exportBase64() {
 }
 function settings() {
   return (
-    block("Планирование", btn("Бюджет, авто и категории", preferences)) +
+    block("Планирование", btn("Бюджет и авто", preferences) + btn("Категории", manageCategories)) +
     block(
       "Данные",
       btn("Импорт", loadFile) +
