@@ -17,3 +17,5 @@ Check off only verified tasks; add granular subtasks as needed. See SPEC.md.
 - Pages source enabled. pages.yml reuses tested artifact from run 50763831201 for this publication only. No repeated tests. Next confirm deployment and live preview URL. Physical iPhone and bank layouts pending.
 
 - [ ] Verify Base64 restore/export and new PWA update notification/manual check on physical iPhone, including deferred activation, offline handling and retained data.
+
+- [ ] Verify simplified home on iPhone: account visibility, daily remaining limit, quick actions, and access to all accounts and detailed analysis. Regression tests added; CI pending.
